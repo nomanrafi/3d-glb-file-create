@@ -14,6 +14,7 @@ gj = json.loads(data[20:20 + clen])
 rest = data[20 + clen:]
 
 def ext(m, name, val):
+    if name == "KHR_materials_volume": m.pop("doubleSided", None)  # spec: volume must not be double-sided
     m.setdefault("extensions", {})[name] = val
     used = gj.setdefault("extensionsUsed", [])
     if name not in used: used.append(name)
@@ -36,6 +37,24 @@ for m in gj.get("materials", []):
         ext(m, "KHR_materials_dispersion", {"dispersion": 0.4})
     elif n.startswith("Gold"):
         pbr["metallicFactor"] = 1.0
+
+# Primitives without UVs (e.g. tiny Specks_Dark) can't use textured materials -> give them an untextured copy.
+import copy
+for mesh in gj.get("meshes", []):
+    for prim in mesh["primitives"]:
+        mi = prim.get("material")
+        if mi is None or "TEXCOORD_0" in prim["attributes"]: continue
+        mat = gj["materials"][mi]
+        if not ("normalTexture" in mat or any(k.endswith("Texture") for k in mat.get("pbrMetallicRoughness", {}))): continue
+        name = mat["name"] + "_NoTex"
+        idx = next((i for i, m in enumerate(gj["materials"]) if m.get("name") == name), None)
+        if idx is None:
+            nm = copy.deepcopy(mat); nm["name"] = name
+            for k in ("normalTexture", "occlusionTexture", "emissiveTexture"): nm.pop(k, None)
+            for k in [k for k in nm.get("pbrMetallicRoughness", {}) if k.endswith("Texture")]: nm["pbrMetallicRoughness"].pop(k)
+            nm["pbrMetallicRoughness"].setdefault("baseColorFactor", [0.06, 0.06, 0.065, 1.0])
+            gj["materials"].append(nm); idx = len(gj["materials"]) - 1
+        prim["material"] = idx
 
 js = json.dumps(gj, separators=(",", ":")).encode()
 js += b" " * ((4 - len(js) % 4) % 4)

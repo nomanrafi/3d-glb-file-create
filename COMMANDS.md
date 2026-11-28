@@ -17,3 +17,8 @@ Result: SUCCESS
 ### 5. Session #2: build GLB
 $ tools/blender/blender -b -P src/build_scene.py
 Result: ERROR duplicate verts in hull_into → fixed (dedupe) → SUCCESS, 1.6 MB GLB
+
+### 6. Session #4: patch + validate GLB
+$ python3 src/patch_glb.py   # adds KHR_materials_volume/dispersion, removes doubleSided on volume mats, untextured copy for UV-less Specks_Dark
+$ (cd /tmp/v && npm i gltf-validator) ; node validate -> output/bitcoin_glass.glb
+Result: first run 2 errors (MESH_PRIMITIVE_TOO_FEW_TEXCOORDS on Specks_Dark) → fixed in patch_glb.py → 0 errors, 5 warnings (tangent-space/unused only)
