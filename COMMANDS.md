@@ -22,3 +22,11 @@ Result: ERROR duplicate verts in hull_into → fixed (dedupe) → SUCCESS, 1.6 M
 $ python3 src/patch_glb.py   # adds KHR_materials_volume/dispersion, removes doubleSided on volume mats, untextured copy for UV-less Specks_Dark
 $ (cd /tmp/v && npm i gltf-validator) ; node validate -> output/bitcoin_glass.glb
 Result: first run 2 errors (MESH_PRIMITIVE_TOO_FEW_TEXCOORDS on Specks_Dark) → fixed in patch_glb.py → 0 errors, 5 warnings (tangent-space/unused only)
+
+### 7. Session #5: three.js viewer preview
+$ npm i three@0.170.0 (in /tmp/tj); copy viewer/index.html with local three paths into /tmp/tj/site; python3 -m http.server 8765; node scripts/shot_viewer.js
+Result: SUCCESS — output/preview/viewer_threejs.png (Chromium /usr/local/bin/chromium, swiftshader)
+
+### 8. Session #5: tune glass in src/patch_glb.py + re-validate
+$ python3 src/patch_glb.py && gltf-validator
+Result: SUCCESS — 0 errors

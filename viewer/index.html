@@ -18,7 +18,12 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xffffff);
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+// Studio env: grey room + bright softbox strips → crisp glass/gold reflections
+const env = new THREE.Scene(); env.background = new THREE.Color(0x8a8a8a);
+const box = (w,h,d,x,y,z,i)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:new THREE.Color(i,i,i)}));m.position.set(x,y,z);env.add(m);};
+box(0.6,6,0.1, -3,1,2, 12); box(0.6,6,0.1, 3,1,2, 10); box(6,0.1,3, 0,4,0, 6); box(0.6,6,0.1, 0,1,-4, 8);
+env.add(new RoomEnvironment());
+scene.environment = pmrem.fromScene(env, 0.02).texture;
 const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(3, 5, 4); scene.add(key);
 const camera = new THREE.PerspectiveCamera(30, W / H, 0.01, 100);
 const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;

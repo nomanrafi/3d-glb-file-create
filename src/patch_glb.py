@@ -25,9 +25,9 @@ for m in gj.get("materials", []):
     if n.startswith("Glass_Amber"):
         ext(m, "KHR_materials_transmission", {"transmissionFactor": 1.0})
         ext(m, "KHR_materials_ior", {"ior": 1.5})
-        ext(m, "KHR_materials_volume", {"thicknessFactor": 0.6, "attenuationDistance": 0.55,
-                                        "attenuationColor": [1.0, 0.62, 0.18]})
-        pbr["baseColorFactor"] = [1.0, 0.86, 0.55, 1.0]; pbr["roughnessFactor"] = 0.02; pbr["metallicFactor"] = 0.0
+        ext(m, "KHR_materials_volume", {"thicknessFactor": 0.6, "attenuationDistance": 0.6,
+                                        "attenuationColor": [1.0, 0.55, 0.1]})
+        pbr["baseColorFactor"] = [1.0, 0.95, 0.84, 1.0]; pbr["roughnessFactor"] = 0.02; pbr["metallicFactor"] = 0.0
     elif n.startswith("Crystal_Amber") or n.startswith("Crystal_Clear"):
         amber = "Amber" in n
         ext(m, "KHR_materials_transmission", {"transmissionFactor": 0.9 if amber else 1.0})

@@ -1,12 +1,12 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE  (read this first; update at EVERY checkpoint)
-- Overall: IN PROGRESS
-- Current: Step 5/5 → README + three.js viewer preview
-- Last action: Session #4 ran src/patch_glb.py on output/bitcoin_glass.glb; Khronos gltf-validator = 0 errors, 5 warnings
-- NEXT ACTION: render a three.js (real-time viewer) preview to output/preview/viewer_threejs.png, finish README.md
+- Overall: DONE
+- Current: Step 5/5 done — task complete
+- Last action: Session #5 added viewer/index.html + output/preview/viewer_threejs.png, tuned glass (patch_glb.py: base [1,.95,.84], attenuationDistance 0.6), README done, validator 0 errors
+- NEXT ACTION: none (optional: user feedback on look; ideas in Problems/Notes)
 - Project runs?: YES (GLB valid; Cycles preview at output/preview/render_cycles.png)
-- Last updated: 2026-11-28 17:30 (Asia/Dhaka) by Session #4
+- Last updated: 2026-11-28 17:30 (Asia/Dhaka) by Session #5
 
 ## Task (copied exactly from the user)
 same to same ei image er motoi amake akta aitar 3d glb file create kore dao, glass er transparency jeno thake. ar bitcoin ta o jeno amon e dekha jay akdom ultra realistic. particle's gula o jeno thake.
@@ -19,7 +19,7 @@ same to same ei image er motoi amake akta aitar 3d glb file create kore dao, gla
 - [x] Gold ₿ looks realistic (polished gold PBR metal, bevelled edges)
 - [x] Particles present (amber crystals, clear crystals, dark rocks, gold specks)
 - [x] Preview render in output/preview/
-- [ ] README explains how to regenerate
+- [x] README explains how to regenerate
 
 ## Plan
 - [x] Step 0: Project setup and plan
@@ -32,7 +32,7 @@ same to same ei image er motoi amake akta aitar 3d glb file create kore dao, gla
   - [x] 2.3 Particles (crystals, rocks, specks)
 - [x] Step 3: Export GLB to output/, validate (gltf-validator 0 errors)
 - [x] Step 4: Preview render (Cycles) to output/preview/render_cycles.png
-- [ ] Step 5: README, final summary
+- [x] Step 5: README, three.js viewer preview, final summary
 
 ## Done so far (details)
 - Step 0: folders, scripts/checkpoint.sh, scripts/autopush.sh, logs.
@@ -40,6 +40,11 @@ same to same ei image er motoi amake akta aitar 3d glb file create kore dao, gla
 ## Problems / Notes
 - #1 download.blender.org returns Cloudflare 403 page → used mirrors.ocf.berkeley.edu.
 - #2 Blender needed libXxf86vm + libGL → dnf install (see Environment setup).
+
+- #3 three.js preview: transmission on a plain white background looks flatter than Cycles (viewer limitation, not a GLB bug). Ideas for later: HDR env in viewer, contact shadow plane.
+
+## How to use the result
+- Open output/bitcoin_glass.glb in a transmission-capable viewer (see README.md), or `python3 -m http.server` → /viewer/.
 
 ## Environment setup (run these on a fresh computer)
 cd project
