@@ -6,7 +6,7 @@
 - Last action: Session #5 added viewer/index.html + output/preview/viewer_threejs.png, tuned glass (patch_glb.py: base [1,.95,.84], attenuationDistance 0.6), README done, validator 0 errors
 - NEXT ACTION: none (optional: user feedback on look; ideas in Problems/Notes)
 - Project runs?: YES (GLB valid; Cycles preview at output/preview/render_cycles.png)
-- Last updated: 2026-11-28 17:30 (Asia/Dhaka) by Session #5
+- Last updated: 2026-11-28 17:35 (Asia/Dhaka) by Session #6
 
 ## Task (copied exactly from the user)
 same to same ei image er motoi amake akta aitar 3d glb file create kore dao, glass er transparency jeno thake. ar bitcoin ta o jeno amon e dekha jay akdom ultra realistic. particle's gula o jeno thake.
@@ -64,3 +64,4 @@ python3 src/patch_glb.py                            # REQUIRED after every build
 - Session #3: resumed at step 4; tuning gold/glass colors (glass rendered pink), weighted normals on symbol (diagonal shading streaks), bigger particles, white studio render.
 - Session #4: resumed at step 4/5 (session #3 stopped by usage limit during final render). Patched + validated GLB, README.
 - Session #5: resumed at step 5 (session #4 stopped during three.js viewer preview tuning). Doing three.js preview + README.
+- Session #6: resumed (session #5 was stopped while sending the GLB to the user in chat). Verified repo is DONE; delivered output/bitcoin_glass.glb + preview in chat.
