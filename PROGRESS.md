@@ -58,3 +58,4 @@ python3 src/patch_glb.py                            # REQUIRED after every build
 - Session #2: resumed at 2.1; fixed bug, GLB exported.
 - Session #3: resumed at step 4; tuning gold/glass colors (glass rendered pink), weighted normals on symbol (diagonal shading streaks), bigger particles, white studio render.
 - Session #4: resumed at step 4/5 (session #3 stopped by usage limit during final render). Patched + validated GLB, README.
+- Session #5: resumed at step 5 (session #4 stopped during three.js viewer preview tuning). Doing three.js preview + README.
