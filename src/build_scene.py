@@ -62,10 +62,10 @@ def principled(name, base, metallic=0.0, rough=0.5, transmission=0.0, ior=1.5,
     return m
 
 # Polished 24k gold (measured F0 of gold, slightly warmed to match the reference)
-M_GOLD = principled("Gold_Polished", (1.0, 0.64, 0.20), metallic=1.0, rough=0.16)
+M_GOLD = principled("Gold_Polished", (1.0, 0.70, 0.26), metallic=1.0, rough=0.11)
 M_GOLD_SPECK = principled("Gold_Specks", (1.0, 0.66, 0.24), metallic=1.0, rough=0.22)
 # Amber glass cube: full transmission, low roughness; amber depth tint added in patch_glb.py
-M_GLASS = principled("Glass_Amber", (1.0, 0.80, 0.45), rough=0.02, transmission=1.0, ior=1.5)
+M_GLASS = principled("Glass_Amber", (1.0, 0.86, 0.52), rough=0.01, transmission=1.0, ior=1.5)
 M_AMBER = principled("Crystal_Amber", (1.0, 0.42, 0.03), rough=0.03, transmission=0.9, ior=1.6)
 M_CLEAR = principled("Crystal_Clear", (1.0, 0.97, 0.92), rough=0.0, transmission=1.0, ior=2.0)
 
@@ -121,8 +121,8 @@ def add_absorption(m, color, density):
     nt = m.node_tree; va = nt.nodes.new("ShaderNodeVolumeAbsorption")
     va.inputs["Color"].default_value = (*color, 1); va.inputs["Density"].default_value = density
     nt.links.new(va.outputs[0], nt.nodes["Material Output"].inputs["Volume"])
-add_absorption(M_GLASS, (1.0, 0.55, 0.12), 2.2)
-add_absorption(M_AMBER, (1.0, 0.35, 0.02), 25.0)
+add_absorption(M_GLASS, (1.0, 0.70, 0.22), 3.0)
+add_absorption(M_AMBER, (1.0, 0.50, 0.05), 18.0)
 
 # ---------------------------------------------------------------- bitcoin symbol
 def build_symbol():
@@ -147,6 +147,8 @@ def build_symbol():
     bm.to_mesh(obj.data); bm.free()
     obj.data.materials.append(M_GOLD)
     smooth(obj, 35)
+    wn = obj.modifiers.new("WN", "WEIGHTED_NORMAL"); wn.mode = "FACE_AREA"; wn.weight = 100; wn.keep_sharp = True
+    activate(obj); bpy.ops.object.modifier_apply(modifier=wn.name)
     return obj
 
 # ---------------------------------------------------------------- glass cube
@@ -239,11 +241,11 @@ def build_particles(sym_poly):
               (710, 790, 20, -0.12), (1375, 565, 14, 0.05), (1458, 1182, 22, -0.08),
               (1307, 1077, 12, 0.03), (1217, 488, 22, FRONT_Y + 0.004)]
     for i, (x, y, s, d) in enumerate(rocks):
-        objs.append(rock(f"Rock_{i:02d}", rng, P(x, y, d), s * 1.35 / 1000))
+        objs.append(rock(f"Rock_{i:02d}", rng, P(x, y, d), s * 1.6 / 1000))
     for i, (x, y, s, d) in enumerate(ambers):
-        objs.append(crystal(f"Crystal_Amber_{i:02d}", rng, P(x, y, d), s * 1.5 / 1000, M_AMBER))
+        objs.append(crystal(f"Crystal_Amber_{i:02d}", rng, P(x, y, d), s * 1.8 / 1000, M_AMBER))
     for i, (x, y, s, d) in enumerate(clears):
-        objs.append(crystal(f"Crystal_Clear_{i:02d}", rng, P(x, y, d), s * 1.4 / 1000, M_CLEAR))
+        objs.append(crystal(f"Crystal_Clear_{i:02d}", rng, P(x, y, d), s * 1.6 / 1000, M_CLEAR))
 
     # tiny specks (gold + amber + clear + dark) floating around, avoiding symbol and cube
     from_px = lambda X, Z: (X * 1000 + 977, 1725 - Z * 1000)
@@ -318,11 +320,11 @@ if "--render" in ARGS:
     res = int(os.environ.get("RES", "900")); samples = int(os.environ.get("SAMPLES", "96"))
     world = bpy.data.worlds.new("Studio"); scene.world = world; world.use_nodes = True
     wn = world.node_tree; bg = wn.nodes["Background"]; bg.inputs["Color"].default_value = (1, 1, 1, 1); bg.inputs["Strength"].default_value = 1.0
-    refl = wn.nodes.new("ShaderNodeBackground"); refl.inputs["Color"].default_value = (0.35, 0.25, 0.14, 1); refl.inputs["Strength"].default_value = 0.6
+    refl = wn.nodes.new("ShaderNodeBackground"); refl.inputs["Color"].default_value = (0.35, 0.25, 0.14, 1); refl.inputs["Strength"].default_value = 0.8
     grad = wn.nodes.new("ShaderNodeTexGradient"); tc = wn.nodes.new("ShaderNodeTexCoord"); ramp = wn.nodes.new("ShaderNodeValToRGB")
     wn.links.new(tc.outputs["Generated"], grad.inputs["Vector"])
     sep = wn.nodes.new("ShaderNodeSeparateXYZ"); wn.links.new(tc.outputs["Generated"], sep.inputs[0])
-    ramp.color_ramp.elements[0].color = (0.05, 0.04, 0.03, 1); ramp.color_ramp.elements[1].color = (1.2, 1.1, 0.95, 1)
+    ramp.color_ramp.elements[0].color = (0.12, 0.07, 0.02, 1); ramp.color_ramp.elements[1].color = (1.2, 1.1, 0.95, 1)
     ramp.color_ramp.elements[0].position = 0.45; ramp.color_ramp.elements[1].position = 0.75
     wn.links.new(sep.outputs["Z"], ramp.inputs["Fac"]); wn.links.new(ramp.outputs["Color"], refl.inputs["Color"])
     lp = wn.nodes.new("ShaderNodeLightPath"); mix = wn.nodes.new("ShaderNodeMixShader")
@@ -346,7 +348,7 @@ if "--render" in ARGS:
     scene.cycles.max_bounces = 16; scene.cycles.transmission_bounces = 16; scene.cycles.glossy_bounces = 8
     scene.render.film_transparent = False
     scene.render.resolution_x = scene.render.resolution_y = res
-    scene.view_settings.view_transform = "AgX"; scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.view_transform = "Standard"; scene.view_settings.look = "None"
     scene.render.filepath = os.path.join(ROOT, "output", "preview", "render_cycles.png")
     bpy.ops.render.render(write_still=True)
     print("RENDERED", scene.render.filepath)

@@ -55,3 +55,4 @@ tools/blender/blender -b -P src/build_scene.py      # builds output/bitcoin_glas
 ## Session History
 - Session #1: started NEW TASK.
 - Session #2: resumed at 2.1; fixed bug, GLB exported.
+- Session #3: resumed at step 4; tuning gold/glass colors (glass rendered pink), weighted normals on symbol (diagonal shading streaks), bigger particles, white studio render.
