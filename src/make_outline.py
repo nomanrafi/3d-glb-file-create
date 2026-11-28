@@ -35,7 +35,7 @@ holes = unary_union([
     stadium_right(925, 727, 902, 1165),
 ])
 holes = holes.buffer(-6, 32).buffer(6, 32)
-shape = rounded(body, 10).difference(holes)
+shape = rounded(body, 10).difference(holes).simplify(0.35)
 
 CX, BASE = 977.0, 1125.0   # center x of symbol, bottom of bars
 def conv(coords):
