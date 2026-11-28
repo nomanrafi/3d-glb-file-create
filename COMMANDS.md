@@ -6,3 +6,10 @@ Result: SUCCESS — repo had only assets/Bitcoin.jpg
 
 ### 2. Create folder structure + scripts (extracted from AI_AGENT_INSTRUCTIONS.md)
 Result: SUCCESS
+
+### 3. Download Blender 4.2.3 (download.blender.org → ERROR Cloudflare 403; mirror OK)
+$ curl -L -o tools/blender.tar.xz https://mirrors.ocf.berkeley.edu/blender/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz && tar xf ...
+Result: SUCCESS after `sudo dnf install libXxf86vm libglvnd-glx mesa-libGL ...` (missing libs)
+
+### 4. pip3 install shapely
+Result: SUCCESS

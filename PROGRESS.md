@@ -2,9 +2,9 @@
 
 ## ⚡ QUICK STATE  (read this first; update at EVERY checkpoint)
 - Overall: IN PROGRESS
-- Current: Step 1/5 → micro-task 1.1 — Install Blender (portable) into tools/ (gitignored)
+- Current: Step 2/5 → micro-task 2.1 — ₿ outline + Blender build script
 - Last action: Project setup, plan written.
-- NEXT ACTION: Download Blender 4.x Linux tarball into /data/project/tools/, verify `tools/blender/blender -b --version`.
+- NEXT ACTION: write src/make_outline.py (shapely) and src/build_scene.py (Blender).
 - Project runs?: N/A yet
 - Last updated: 2026-11-28 16:45 (Asia/Dhaka) by Session #1
 
@@ -24,9 +24,10 @@ same to same ei image er motoi amake akta aitar 3d glb file create kore dao, gla
 ## Plan
 - [x] Step 0: Project setup and plan
 - [ ] Step 1: Tooling
-  - [ ] 1.1 Install portable Blender into tools/ (gitignored)   ← IN PROGRESS
+  - [x] 1.1 Install portable Blender into tools/ (gitignored)
 - [ ] Step 2: Build scene script src/build_scene.py (Blender Python)
-  - [ ] 2.1 ₿ symbol geometry (curves → extrude + bevel), gold material
+  - [ ] 2.1 ₿ symbol (outline via src/make_outline.py → assets/bitcoin_outline.json)   ← IN PROGRESS
+     geometry (curves → extrude + bevel), gold material
   - [ ] 2.2 Rounded glass cube, transmission material
   - [ ] 2.3 Particles (crystals, rocks, specks)
 - [ ] Step 3: Export GLB to output/, validate
@@ -37,11 +38,15 @@ same to same ei image er motoi amake akta aitar 3d glb file create kore dao, gla
 - Step 0: folders, scripts/checkpoint.sh, scripts/autopush.sh, logs.
 
 ## Problems / Notes
+- #1 download.blender.org returns Cloudflare 403 page → used mirrors.ocf.berkeley.edu.
+- #2 Blender needed libXxf86vm + libGL → dnf install (see Environment setup).
 
 ## Environment setup (run these on a fresh computer)
 cd project
-# Blender portable (not committed, tools/ is gitignored):
-mkdir -p tools && cd tools && curl -L -o blender.tar.xz https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz && tar xf blender.tar.xz && mv blender-4.2.3-linux-x64 blender && cd ..
+sudo dnf install -y libXxf86vm libglvnd-glx mesa-libGL libXi libXrender libSM libXfixes libxkbcommon   # Blender runtime libs
+pip3 install shapely   # used by src/make_outline.py
+# Blender portable (not committed, tools/ is gitignored). download.blender.org is Cloudflare-blocked, use mirror:
+mkdir -p tools && cd tools && curl -L -o blender.tar.xz https://mirrors.ocf.berkeley.edu/blender/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz && tar xf blender.tar.xz && mv blender-4.2.3-linux-x64 blender && cd ..
 tools/blender/blender -b -P src/build_scene.py      # builds output/bitcoin_glass.glb
 
 ## External actions (not in code)
