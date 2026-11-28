@@ -20,8 +20,8 @@ TEX_DIR = os.path.join(ROOT, "assets", "textures")
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 os.makedirs(TEX_DIR, exist_ok=True)
 
-CUBE_W, CUBE_H, CUBE_R = 0.74, 0.60, 0.075   # glass cube size + corner radius
-SYM_EXTRUDE, SYM_BEVEL = 0.030, 0.008         # symbol half-depth + edge bevel
+CUBE_W, CUBE_H, CUBE_R = 0.70, 0.50, 0.085   # glass cube size + corner radius
+SYM_EXTRUDE, SYM_BEVEL = 0.042, 0.012         # symbol half-depth + edge bevel
 FRONT_Y = -(SYM_EXTRUDE + SYM_BEVEL)          # symbol front face y
 
 def px(x, y):
@@ -62,10 +62,10 @@ def principled(name, base, metallic=0.0, rough=0.5, transmission=0.0, ior=1.5,
     return m
 
 # Polished 24k gold (measured F0 of gold, slightly warmed to match the reference)
-M_GOLD = principled("Gold_Polished", (1.0, 0.70, 0.29), metallic=1.0, rough=0.12)
+M_GOLD = principled("Gold_Polished", (1.0, 0.64, 0.20), metallic=1.0, rough=0.16)
 M_GOLD_SPECK = principled("Gold_Specks", (1.0, 0.66, 0.24), metallic=1.0, rough=0.22)
 # Amber glass cube: full transmission, low roughness; amber depth tint added in patch_glb.py
-M_GLASS = principled("Glass_Amber", (1.0, 0.74, 0.32), rough=0.02, transmission=1.0, ior=1.5)
+M_GLASS = principled("Glass_Amber", (1.0, 0.80, 0.45), rough=0.02, transmission=1.0, ior=1.5)
 M_AMBER = principled("Crystal_Amber", (1.0, 0.42, 0.03), rough=0.03, transmission=0.9, ior=1.6)
 M_CLEAR = principled("Crystal_Clear", (1.0, 0.97, 0.92), rough=0.0, transmission=1.0, ior=2.0)
 
@@ -117,6 +117,13 @@ def rock_material():
 
 M_ROCK = rock_material()
 
+def add_absorption(m, color, density):
+    nt = m.node_tree; va = nt.nodes.new("ShaderNodeVolumeAbsorption")
+    va.inputs["Color"].default_value = (*color, 1); va.inputs["Density"].default_value = density
+    nt.links.new(va.outputs[0], nt.nodes["Material Output"].inputs["Volume"])
+add_absorption(M_GLASS, (1.0, 0.55, 0.12), 2.2)
+add_absorption(M_AMBER, (1.0, 0.35, 0.02), 25.0)
+
 # ---------------------------------------------------------------- bitcoin symbol
 def build_symbol():
     data = json.load(open(os.path.join(ROOT, "assets", "bitcoin_outline.json")))
@@ -151,6 +158,7 @@ def build_cube():
     mod = cube.modifiers.new("Bevel", "BEVEL")
     mod.width = CUBE_R; mod.segments = 10; mod.limit_method = "NONE"; mod.profile = 0.5
     bpy.ops.object.modifier_apply(modifier=mod.name)
+    cube.rotation_euler = (0, 0, math.radians(28))
     cube.data.materials.append(M_GLASS)
     smooth(cube, 40)
     return cube
@@ -231,11 +239,11 @@ def build_particles(sym_poly):
               (710, 790, 20, -0.12), (1375, 565, 14, 0.05), (1458, 1182, 22, -0.08),
               (1307, 1077, 12, 0.03), (1217, 488, 22, FRONT_Y + 0.004)]
     for i, (x, y, s, d) in enumerate(rocks):
-        objs.append(rock(f"Rock_{i:02d}", rng, P(x, y, d), s / 1000))
+        objs.append(rock(f"Rock_{i:02d}", rng, P(x, y, d), s * 1.35 / 1000))
     for i, (x, y, s, d) in enumerate(ambers):
-        objs.append(crystal(f"Crystal_Amber_{i:02d}", rng, P(x, y, d), s / 1000, M_AMBER))
+        objs.append(crystal(f"Crystal_Amber_{i:02d}", rng, P(x, y, d), s * 1.5 / 1000, M_AMBER))
     for i, (x, y, s, d) in enumerate(clears):
-        objs.append(crystal(f"Crystal_Clear_{i:02d}", rng, P(x, y, d), s / 1000, M_CLEAR))
+        objs.append(crystal(f"Crystal_Clear_{i:02d}", rng, P(x, y, d), s * 1.4 / 1000, M_CLEAR))
 
     # tiny specks (gold + amber + clear + dark) floating around, avoiding symbol and cube
     from_px = lambda X, Z: (X * 1000 + 977, 1725 - Z * 1000)
@@ -309,7 +317,17 @@ print(f"EXPORTED {OUT_GLB}  objects={len(parts)+2}  faces={tris}")
 if "--render" in ARGS:
     res = int(os.environ.get("RES", "900")); samples = int(os.environ.get("SAMPLES", "96"))
     world = bpy.data.worlds.new("Studio"); scene.world = world; world.use_nodes = True
-    bg = world.node_tree.nodes["Background"]; bg.inputs["Color"].default_value = (1, 1, 1, 1); bg.inputs["Strength"].default_value = 1.0
+    wn = world.node_tree; bg = wn.nodes["Background"]; bg.inputs["Color"].default_value = (1, 1, 1, 1); bg.inputs["Strength"].default_value = 1.0
+    refl = wn.nodes.new("ShaderNodeBackground"); refl.inputs["Color"].default_value = (0.35, 0.25, 0.14, 1); refl.inputs["Strength"].default_value = 0.6
+    grad = wn.nodes.new("ShaderNodeTexGradient"); tc = wn.nodes.new("ShaderNodeTexCoord"); ramp = wn.nodes.new("ShaderNodeValToRGB")
+    wn.links.new(tc.outputs["Generated"], grad.inputs["Vector"])
+    sep = wn.nodes.new("ShaderNodeSeparateXYZ"); wn.links.new(tc.outputs["Generated"], sep.inputs[0])
+    ramp.color_ramp.elements[0].color = (0.05, 0.04, 0.03, 1); ramp.color_ramp.elements[1].color = (1.2, 1.1, 0.95, 1)
+    ramp.color_ramp.elements[0].position = 0.45; ramp.color_ramp.elements[1].position = 0.75
+    wn.links.new(sep.outputs["Z"], ramp.inputs["Fac"]); wn.links.new(ramp.outputs["Color"], refl.inputs["Color"])
+    lp = wn.nodes.new("ShaderNodeLightPath"); mix = wn.nodes.new("ShaderNodeMixShader")
+    wn.links.new(lp.outputs["Is Camera Ray"], mix.inputs["Fac"]); wn.links.new(refl.outputs[0], mix.inputs[1]); wn.links.new(bg.outputs[0], mix.inputs[2])
+    wn.links.new(mix.outputs[0], wn.nodes["World Output"].inputs["Surface"])
     def area(name, loc, energy, size, color=(1, 1, 1)):
         ld = bpy.data.lights.new(name, "AREA"); ld.energy = energy; ld.size = size; ld.color = color
         lo = link(bpy.data.objects.new(name, ld)); lo.location = loc
@@ -321,8 +339,8 @@ if "--render" in ARGS:
     # shadow-catcher floor
     bpy.ops.mesh.primitive_plane_add(size=20, location=(0, 0, 0)); fl = bpy.context.active_object; fl.is_shadow_catcher = True
     cam_d = bpy.data.cameras.new("Cam"); cam_d.lens = 85
-    cam = link(bpy.data.objects.new("Cam", cam_d)); cam.location = (0.0, -4.6, 1.45)
-    cam.rotation_euler = (Vector((0, 0, 0.78)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam = link(bpy.data.objects.new("Cam", cam_d)); cam.location = (0.0, -4.4, 1.35)
+    cam.rotation_euler = (Vector((0, 0, 0.70)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     scene.camera = cam
     scene.render.engine = "CYCLES"; scene.cycles.samples = samples; scene.cycles.use_denoising = True
     scene.cycles.max_bounces = 16; scene.cycles.transmission_bounces = 16; scene.cycles.glossy_bounces = 8
