@@ -164,7 +164,9 @@ def hull_into(bm, rng, center, radius, stretch=(1, 1, 1), npts=14, jitter=0.35):
         r = radius * (1 - jitter * rng.random())
         verts.append(bm.verts.new(Vector(center) + Vector((d.x * stretch[0], d.y * stretch[1], d.z * stretch[2])) * r))
     res = bmesh.ops.convex_hull(bm, input=verts)
-    bmesh.ops.delete(bm, geom=[v for v in res["geom_interior"] + res["geom_unused"] if isinstance(v, bmesh.types.BMVert)], context="VERTS")
+    dead = list({v for v in res["geom_interior"] + res["geom_unused"] if isinstance(v, bmesh.types.BMVert) and v.is_valid})
+    if dead:
+        bmesh.ops.delete(bm, geom=dead, context="VERTS")
 
 def random_rot(rng):
     return (Matrix.Rotation(rng.uniform(0, 6.283), 4, "X") @ Matrix.Rotation(rng.uniform(0, 6.283), 4, "Y")

@@ -13,3 +13,7 @@ Result: SUCCESS after `sudo dnf install libXxf86vm libglvnd-glx mesa-libGL ...` 
 
 ### 4. pip3 install shapely
 Result: SUCCESS
+
+### 5. Session #2: build GLB
+$ tools/blender/blender -b -P src/build_scene.py
+Result: ERROR duplicate verts in hull_into → fixed (dedupe) → SUCCESS, 1.6 MB GLB

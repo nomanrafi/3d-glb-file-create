@@ -2,9 +2,9 @@
 
 ## ⚡ QUICK STATE  (read this first; update at EVERY checkpoint)
 - Overall: IN PROGRESS
-- Current: Step 2/5 → micro-task 2.1 — ₿ outline + Blender build script
-- Last action: Project setup, plan written.
-- NEXT ACTION: write src/make_outline.py (shapely) and src/build_scene.py (Blender).
+- Current: Step 4/5 → preview render + patch_glb.py (volume tint)
+- Last action: Fixed hull_into duplicate-vert bug (src/build_scene.py); GLB exported OK (output/bitcoin_glass.glb, 8807 faces)
+- NEXT ACTION: render preview (blender -b -P src/build_scene.py -- --render), write src/patch_glb.py for KHR_materials_volume amber tint
 - Project runs?: N/A yet
 - Last updated: 2026-11-28 16:45 (Asia/Dhaka) by Session #1
 
@@ -23,13 +23,13 @@ same to same ei image er motoi amake akta aitar 3d glb file create kore dao, gla
 
 ## Plan
 - [x] Step 0: Project setup and plan
-- [ ] Step 1: Tooling
+- [x] Step 1: Tooling
   - [x] 1.1 Install portable Blender into tools/ (gitignored)
-- [ ] Step 2: Build scene script src/build_scene.py (Blender Python)
-  - [ ] 2.1 ₿ symbol (outline via src/make_outline.py → assets/bitcoin_outline.json)   ← IN PROGRESS
+- [x] Step 2: Build scene script src/build_scene.py (Blender Python)
+  - [x] 2.1 ₿ symbol (outline via src/make_outline.py → assets/bitcoin_outline.json)   ← IN PROGRESS
      geometry (curves → extrude + bevel), gold material
-  - [ ] 2.2 Rounded glass cube, transmission material
-  - [ ] 2.3 Particles (crystals, rocks, specks)
+  - [x] 2.2 Rounded glass cube, transmission material
+  - [x] 2.3 Particles (crystals, rocks, specks)
 - [ ] Step 3: Export GLB to output/, validate
 - [ ] Step 4: Preview render (Cycles/EEVEE) to output/preview/
 - [ ] Step 5: README, final summary
@@ -54,3 +54,4 @@ tools/blender/blender -b -P src/build_scene.py      # builds output/bitcoin_glas
 
 ## Session History
 - Session #1: started NEW TASK.
+- Session #2: resumed at 2.1; fixed bug, GLB exported.
