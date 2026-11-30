@@ -28,3 +28,4 @@ Result: SUCCESS
 ### Session #7
 - Configured git credentials (token hidden); cloned repo → SUCCESS
 - cp jsx → archive/KineticText_invideoStyle_v4.jsx
+- node scripts/test_expressions.js → 60 pass (after fixing test pivot sign)

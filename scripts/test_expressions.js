@@ -4,7 +4,7 @@
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const src = fs.readFileSync(path.join(__dirname, "../after-effects/KineticText_invideoStyle.jsx"), "utf8");
 const block = src.split("@@EXPR-BEGIN")[1].split("// @@EXPR-END")[0].replace(/^[^\n]*\n/, "");
-const L = new Function(block + "\nreturn {arrStr,flashPattern,revealCharExpr,ghostExpr,pixelExpr,flashSelectorExpr,glowExpr,posExpr,rotExpr,scaleExpr,dirVec,staggerExpr,glitchOutExpr,scrambleExpr,rgbAnchorExpr,rgbOpacityExpr,shineExpr,neonExpr,ashPosExpr,ashOpacityExpr,ashScaleExpr,ashRotExpr};")();
+const L = new Function(block + "\nreturn {arrStr,flashPattern,revealCharExpr,ghostExpr,pixelExpr,flashSelectorExpr,glowExpr,posExpr,rotExpr,scaleExpr,dirVec,staggerExpr,glitchOutExpr,scrambleExpr,rgbAnchorExpr,rgbOpacityExpr,shineExpr,neonExpr,ashPosExpr,ashOpacityExpr,ashScaleExpr,ashRotExpr,pathCore,posPathExpr,rotPathExpr,scalePathExpr,swirlExpr,erodeBorderExpr,ashFillExpr,shineGlowExpr,neonGlowExpr};")();
 
 function run(expr, env) {
   const clamp = (v, a, b) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
@@ -114,4 +114,36 @@ const ap1 = run(L.ashPosExpr(2, 10, 20, 300, -100, 0, 1, 7), { time: 3 }); ok(ap
 ok(run(L.ashOpacityExpr(2, 1, fd), { time: 1.9 }) === 0 && run(L.ashOpacityExpr(2, 1, fd), { time: 4 }) === 0, "ash fades");
 ok(run(L.ashOpacityExpr(2, 1, fd), { time: 2.2 }) > 50, "ash visible");
 ok(run(L.ashScaleExpr(2, 1), { time: 3 })[0] < 40, "ash shrinks");
+
+// ================= v5 =================
+// path-follow smooth shake: stays ON the arrival circle, back first, smooth (no kink), ends still
+const po = { t0: 1, d: 0.3, A: 40, dir: -1, R: 500, arc: 1, amp: 3, cyc: 2, L: 1, s0: 70, ax: 0 };
+const cx = base[0], cy0 = base[1] + po.R;   // pivot of the arc (arc=1: centre below by R)
+let onCircle = true, firstBack = null, prevV = null, maxJerk = 0, lobes = 0, prevSign = 0;
+for (let t = 1.3; t <= 2.3; t += 0.005) {
+  const q = run(L.posPathExpr(po), { time: t, value: base });
+  const rr = Math.hypot(q[0] - cx, q[1] - cy0); if (Math.abs(rr - po.R) > 1e-6) onCircle = false;
+  const dx = q[0] - base[0];
+  if (firstBack === null && Math.abs(dx) > 0.5) firstBack = dx;
+  const sg = Math.sign(dx); if (sg !== 0 && sg !== prevSign) { lobes++; prevSign = sg; }
+}
+ok(onCircle, "path shake stays on the same curve");
+ok(firstBack < 0, "first move is BACK toward entry side (dir=-1 -> left) " + firstBack);
+ok(lobes >= 4, "back-forth-back-forth (>=4 lobes) " + lobes);
+const e0 = run(L.posPathExpr(po), { time: 1.3001, value: base }), e1 = run(L.posPathExpr(po), { time: 1.3101, value: base });
+ok(Math.abs(e1[0] - e0[0]) < 0.6, "smooth start (no velocity kink) " + (e1[0] - e0[0]));
+const end = run(L.posPathExpr(po), { time: 2.35, value: base }); ok(Math.abs(end[0] - base[0]) < 1e-9 && Math.abs(end[1] - base[1]) < 1e-9, "ends exactly still");
+const sp = run(L.scalePathExpr(po), { time: 1.6, value: [100, 100] }); ok(Math.abs(sp[0] - 100) < 1e-9, "no depth bounce in path mode");
+ok(Math.abs(run(L.rotPathExpr(po), { time: 1, value: 0 }) + 40) < 1e-6, "rotation follows tangent");
+// swirl: exactly 0 before the snap (v4 bug: letters floated from frame 1), signed afterwards
+const sw = L.swirlExpr(2, 0.5, 0.4, 2, 77, 1.5);
+let pre = 0; for (let i = 1; i <= 6; i++) pre += Math.abs(run(sw, { time: 1.5, textIndex: i, textTotal: 6 }));
+ok(pre === 0, "no swirl before snap");
+const post = [1,2,3,4,5,6].map(i => run(sw, { time: 3.5, textIndex: i, textTotal: 6 }));
+ok(post.some(x => x < 0) && post.some(x => x > 0) && post.every(x => Math.abs(x) <= 100), "swirl signed + bounded " + post);
+ok(run(L.erodeBorderExpr(2, 1, 40), { time: 1.5 }) === 0 && Math.abs(run(L.erodeBorderExpr(2, 1, 40), { time: 3 }) - 40) < 1e-9, "erode border ramp");
+const af = L.ashFillExpr(2, 1, [0.8, 0, 0], [0.5, 0.5, 0.5]);
+ok(JSON.stringify(run(af, { time: 1 })) === "[0.8,0,0,1]" && Math.abs(run(af, { time: 3 })[1] - 0.5) < 1e-9, "ash fill colour cools");
+ok(run(L.shineGlowExpr(1, 0.5, 0, 3), { time: 0.5 }) === 0 && run(L.shineGlowExpr(1, 0.5, 0, 3), { time: 1.25 }) > 2.9, "shine glow follows sweep");
+ok(run(L.neonGlowExpr(2), { time: 0.3 }) > 1.4, "neon hum");
 console.log("ALL " + n + " EXPRESSION TESTS PASSED");

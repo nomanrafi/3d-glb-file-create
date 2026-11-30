@@ -235,6 +235,61 @@
         return "var u=clamp((time-" + f4(tb) + ")/" + f4(life) + ",0,1);var s=100*(1-0.7*u);[s,s];";
     }
     function ashRotExpr(tb, spin) { return "value+Math.max(0,time-" + f4(tb) + ")*" + spin.toFixed(1) + ";"; }
+
+    /* ================= v5 builders ================= */
+    /* v5 PATH-FOLLOW SMOOTH SHAKE ("oi line ei samne pichone"): after arriving, the word slides back and
+       forth ALONG THE SAME CURVE it came in on (same pivot / radius), like a pendulum settling, NOT a spring
+       bounce. The swing angle gets a smooth oscillation  amp * sin(2*pi*cyc*u) * env(u), u = 0..1 over L s.
+       env rises with a sine (k = first 20 %) and falls with a raised cosine, so value AND speed start at 0
+       (no kink after the ease-out) and the motion ends perfectly still. First lobe = back toward the entry side.
+       o = {t0,d,A,dir,R,arc,amp(deg),cyc,L} */
+    function pathCore(o) {
+        return "var t0=" + o.t0.toFixed(4) + ",d=" + Math.max(0.0001, o.d).toFixed(4) + ",A=" + o.A.toFixed(3) +
+            ",dir=" + o.dir + ",R=" + o.R.toFixed(2) + ",arc=" + o.arc + ";" +
+            "var p=clamp((time-t0)/d,0,1);p=1-Math.pow(1-p,3);var a=dir*A*(1-p);" +
+            "var tt=time-t0-d,L=" + Math.max(0.0001, o.L).toFixed(4) + ";" +
+            "if(tt>0&&tt<L){var u=tt/L,k=0.2;var env=(u<k)?Math.sin(Math.PI/2*u/k):0.5*(1+Math.cos(Math.PI*(u-k)/(1-k)));" +
+            "a+=dir*" + o.amp.toFixed(4) + "*Math.sin(2*Math.PI*" + o.cyc.toFixed(3) + "*u)*env;}" +
+            "var r=a*Math.PI/180;";
+    }
+    function posPathExpr(o) {
+        var X = o.ax ? 1 : 0, Y = o.ax ? 0 : 1;
+        return pathCore(o) +
+            "var v=[];for(var j=0;j<value.length;j++){v.push(value[j]);}" +
+            "v[" + X + "]+=R*Math.sin(r);v[" + Y + "]+=arc*R*(1-Math.cos(r));v;";
+    }
+    /* rotation keeps following the curve tangent during the shake (that is what makes it read as "on the line") */
+    function rotPathExpr(o) { return pathCore(o) + "value+arc*a;"; }
+    /* scale: only the swing-in growth, no depth punch (no bounce) */
+    function scalePathExpr(o) {
+        return pathCore(o) + "var kk=linear(p,0,1," + (o.s0 / 100).toFixed(3) + ",1);" +
+            "var v=[];for(var j=0;j<value.length;j++){v.push(j<2?value[j]*kk:value[j]);}v;";
+    }
+    /* v5 dust swirl: the v4 wiggly selector was ADDED to the stagger (selector mode Add), so letters floated
+       randomly from the very first frame. Now: signed, deterministic per-letter amount that is exactly 0
+       until that letter's own snap moment. */
+    function swirlExpr(t0, spread, cd, order, seed, pw) {
+        return staggerExpr(t0, spread, cd, order, seed, pw).replace(/100\*Math\.pow\(p,([0-9.]+)\);$/,
+            "seedRandom(" + seed + "+i*29+5,true);var sg=(random()<0.5)?-1:1;sg*(0.5+random()*0.5)*100*Math.pow(p,$1);");
+    }
+    /* Roughen Edges "Border": glyphs erode from the edges into ragged grains during the outro. */
+    function erodeBorderExpr(t0, od, maxB) {
+        return "var p=clamp((time-" + f4(t0) + ")/" + f4(od) + ",0,1);Math.pow(p,1.4)*" + Number(maxB).toFixed(2) + ";";
+    }
+    /* Ash flake fill colour: starts as the letter colour (a piece of the letter), cools to ash grey. */
+    function ashFillExpr(tb, life, c1, c2) {
+        return "var u=clamp((time-" + f4(tb) + ")/" + f4(life * 0.35) + ",0,1);" +
+            "var a=" + arrStr(c1.concat([1])) + ",b=" + arrStr(c2.concat([1])) + ";[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u,1];";
+    }
+    /* Glow intensity that follows the shine band (0 outside a sweep). */
+    function shineGlowExpr(ts, dur, every, amt) {
+        return "var t=time-" + f4(ts) + ";" + (every > 0 ? "if(t>0){t=t%" + f4(every) + ";}" : "") +
+            "(t<0||t>" + f4(dur) + ")?0:Math.sin(Math.PI*t/" + f4(dur) + ")*" + Number(amt).toFixed(3) + ";";
+    }
+    /* Neon hum: glow intensity breathes + buzzes a little forever. */
+    function neonGlowExpr(base) {
+        return "var b=" + Number(base).toFixed(3) + ";b*(0.85+0.1*Math.sin(time*6.2832*1.3)+0.05*Math.sin(time*6.2832*7.1));";
+    }
     // @@EXPR-END
 
     /* ---------------- parse pasted text ---------------- */

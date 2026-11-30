@@ -2,9 +2,16 @@
 
 ## ⚡ QUICK STATE
 - Overall: IN PROGRESS (TASK 3 = v5, Session #7)
-- Current: TASK 3 → micro-task T3.1 (read v4 jsx structure)
-- Last action: Session #7 wrote TASK 3 plan below.
-- NEXT ACTION: do the first unchecked micro-task in "TASK 3 plan".
+- Current: TASK 3 → wiring v5 builders into AE functions (T3.4/T3.5) then UI refactor (T3.2/T3.3/T3.6/T3.7)
+- Last action: added v5 expression builders inside @@EXPR block (pathCore/posPathExpr/rotPathExpr/scalePathExpr,
+  swirlExpr, erodeBorderExpr, ashFillExpr, shineGlowExpr, neonGlowExpr) + 13 tests (60/60 pass).
+- ROOT CAUSES FOUND: (a) Thanos "floating at start" = addDust() "Dust Swirl" Wiggly selector is in mode ADD
+  (default), so it wiggles every letter from frame 1. Fix = swirlExpr (no wiggly). (b) "only opacity" = blur 0.3*size
+  + small/few flakes. Fix = Roughen Edges erosion, flakes coloured like letter -> ash, more/larger flakes, less blur.
+  (c) Ctrl+Z: undo group exists, but keyboard focus stays in the ScriptUI panel so AE never gets Ctrl+Z, and panel
+  setting edits are not AE actions at all. Fix = panel history (settings undo/redo) + forward to AE Undo (cmd 16) /
+  Redo (cmd 2035) + Undo button + give focus back to comp viewer after CREATE.
+- NEXT ACTION: wire posPathExpr etc. into addMotion() (S.shakeMode 0 = along curve), swirlExpr + Roughen into addDust().
 - Project runs?: AE not available on agent computer; check with `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js` + `node scripts/test_expressions.js`
 - Last updated: 2026-11-30 21:10 (Asia/Dhaka) by Session #7
 
@@ -33,7 +40,7 @@ accha ami chacchi je aro koyekta feature add korte ei script a, jemon text ta je
    make them stronger/more visible with an intensity control each.
 
 ### TASK 3 plan (micro-tasks)
-- [ ] T3.1 Read v4 jsx: settings S/defaults, save/load settings, UI tabs, buildBlock, shake expr,
+- [x] T3.1 Read v4 jsx: settings S/defaults, save/load settings, UI tabs, buildBlock, shake expr,
        dust outro, FX, undo groups. Archive v4 copy to archive/KineticText_invideoStyle_v4.jsx
 - [ ] T3.2 Undo fix (beginUndoGroup/endUndoGroup in try/finally around every AE-modifying action)
 - [ ] T3.3 Reset-to-default button (DEFAULTS object copy, re-apply to UI, clear app.settings)
