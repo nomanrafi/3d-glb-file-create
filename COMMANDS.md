@@ -15,3 +15,7 @@ Result: SUCCESS
 - cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js → SUCCESS (syntax OK)
 - node scripts/test_expressions.js → SUCCESS (25 expression tests passed)
 - Updated Bangla description (Flash/Motion tabs), README.md, PROGRESS DONE
+
+### Session #5
+- Configured git credentials (token hidden); cloned repo → SUCCESS
+- cp jsx → archive/KineticText_invideoStyle_v3.jsx → SUCCESS
