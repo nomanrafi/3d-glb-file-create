@@ -1,0 +1,672 @@
+/*  =====================================================================
+    Kinetic Text — "invideo Agentic Extend" style
+    After Effects ScriptUI Panel  (AE CC 2018+ recommended)
+
+    INSTALL (dockable panel):
+      Copy this file to:
+        Win: C:\Program Files\Adobe\Adobe After Effects <ver>\Support Files\Scripts\ScriptUI Panels\
+        Mac: /Applications/Adobe After Effects <ver>/Scripts/ScriptUI Panels/
+      Restart AE  ->  Window > KineticText_invideoStyle.jsx
+      (Or just File > Scripts > Run Script File... )
+
+    TEXT SYNTAX (one line = one text layer, blank line = new scene/block):
+      plain line      -> small white text, word-by-word pop
+      *word*          -> big heavy RED text, letter-by-letter, curved + jitter
+      !word!          -> big heavy WHITE text, letter-by-letter, curved
+      _word_          -> big RED OUTLINE text
+
+    v2 (advanced motion, closer to the reference video):
+      * WHITE ELECTRIC FLASH : every red / outline letter flickers white (like a
+                               lightning / spark glimpse) at the moment it appears,
+                               plus an optional short glow burst.
+      * CURVED SWING-IN      : big words travel in along a curved arc from one side
+                               (rotating around an invisible pivot), easing into place.
+      * FRONT-BACK SETTLE    : on arrival, the word shakes forward/back along the
+                               direction it came from + a depth (toward/away from
+                               camera) punch. NO up-down shake. Damped, so it settles.
+      All of it is expression-driven and tunable in the "Flash" and "Motion" tabs.
+    ===================================================================== */
+
+(function KineticTextPanel(thisObj) {
+
+    var SCRIPT = "Kinetic Text (invideo style)";
+    var KEY = "KineticTextInvideo_v1";
+    var SAMPLE = "Have you\r*ever*\rfilmed\r*something*\rbut...\r\rthis\r*shot*\rwas\r!perfect,!\r\rYou get the\r*same*\r!face,!\r!voice!\rand the same\r*motion.*";
+
+    /* ---------------- helpers ---------------- */
+    function gs(k, d) {
+        try { if (app.settings.haveSetting(KEY, k)) { return app.settings.getSetting(KEY, k); } } catch (e) {}
+        return d;
+    }
+    function ss(k, v) { try { app.settings.saveSetting(KEY, k, String(v)); } catch (e) {} }
+    function trim(s) { return String(s).replace(/^\s+|\s+$/g, ""); }
+    function rnd(a, b) { return a + Math.random() * (b - a); }
+    function num(v, d) { var n = parseFloat(v); return isNaN(n) ? d : n; }
+    function hexToRGB(h) {
+        h = trim(h).replace("#", "");
+        if (h.length === 3) { h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2); }
+        var n = parseInt(h, 16);
+        if (isNaN(n)) { return [0.8, 0, 0]; }
+        return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+    }
+    function charCount(w) { return String(w).replace(/\s/g, "").length; }
+
+    // @@EXPR-BEGIN  (pure functions that build expression strings; unit-tested by scripts/test_expressions.js)
+    function arrStr(a, dp) {
+        var o = [], i;
+        for (i = 0; i < a.length; i++) { o.push(Number(a[i]).toFixed(dp === undefined ? 4 : dp)); }
+        return "[" + o.join(",") + "]";
+    }
+    /* Flicker pattern (percent per frame): two full-white frames, then decaying on/off sparks. */
+    function flashPattern(n) {
+        var P = [], k;
+        n = Math.max(2, Math.round(n));
+        for (k = 0; k < n; k++) {
+            if (k < 2) { P.push(100); }
+            else { P.push(Math.round((k % 2 === 0 ? 10 : 85) * (1 - k / n))); }
+        }
+        return P;
+    }
+    /* Expression Selector amount: white flash for each character at its own appear time T[i]. */
+    function flashSelectorExpr(T, fd, P, amt) {
+        return "var T=" + arrStr(T) + ";var P=" + arrStr(P, 0) + ";var i=textIndex-1;var f=0;" +
+            "if(i>=0&&i<T.length){var k=Math.floor((time-T[i])/" + fd.toFixed(6) + "+0.001);" +
+            "if(k>=0&&k<P.length){f=P[k];if(k>1){f=f*(0.7+0.3*(((i*37)%7)/6));}}}" +
+            "f*" + (amt / 100).toFixed(3) + ";";
+    }
+    /* Glow intensity: strongest flash of any character on this layer right now. */
+    function glowExpr(T, fd, P, intensity) {
+        return "var T=" + arrStr(T) + ";var P=" + arrStr(P, 0) + ";var m=0;" +
+            "for(var i=0;i<T.length;i++){var k=Math.floor((time-T[i])/" + fd.toFixed(6) + "+0.001);" +
+            "if(k>=0&&k<P.length&&P[k]>m){m=P[k];}}" +
+            "m/100*" + intensity.toFixed(3) + ";";
+    }
+    /* Shared motion core. o = {t0,d,A,dir,R,arc,dec,freq}
+       p   : 0..1 eased swing progress (cubic ease-out)
+       a   : current swing angle in degrees (dir*A -> 0)
+       s   : damped oscillation after arrival (starts at 0, first swing = forward) */
+    function motionCore(o) {
+        return "var t0=" + o.t0.toFixed(4) + ",d=" + Math.max(0.0001, o.d).toFixed(4) + ",A=" + o.A.toFixed(3) +
+            ",dir=" + o.dir + ",R=" + o.R.toFixed(2) + ",arc=" + o.arc + ";" +
+            "var p=clamp((time-t0)/d,0,1);p=1-Math.pow(1-p,3);" +
+            "var a=dir*A*(1-p);var r=a*Math.PI/180;" +
+            "var tt=time-t0-d;var s=0;if(tt>0){s=Math.exp(-" + o.dec.toFixed(3) + "*tt)*Math.sin(2*Math.PI*" + o.freq.toFixed(3) + "*tt);}";
+    }
+    /* Position: arc around pivot + forward/back recoil along the arrival direction (x only, no up-down). */
+    function posExpr(o) {
+        return motionCore(o) +
+            "var v=[];for(var j=0;j<value.length;j++){v.push(value[j]);}" +
+            "v[0]+=R*Math.sin(r)-dir*" + o.sh.toFixed(2) + "*s;" +
+            "v[1]+=arc*R*(1-Math.cos(r));v;";
+    }
+    /* Rotation follows the arc tangent while swinging. */
+    function rotExpr(o) { return motionCore(o) + "value+arc*a;"; }
+    /* Scale: grows from start scale during swing, then depth punch (toward / away from camera). */
+    function scaleExpr(o) {
+        return motionCore(o) +
+            "var k=linear(p,0,1," + (o.s0 / 100).toFixed(3) + ",1)*(1+" + (o.dep / 100).toFixed(3) + "*s);" +
+            "var v=[];for(var j=0;j<value.length;j++){v.push(j<2?value[j]*k:value[j]);}v;";
+    }
+    // @@EXPR-END
+
+    /* ---------------- parse pasted text ---------------- */
+    function parseText(txt) {
+        var raw = String(txt).split(/\r\n|\r|\n/), blocks = [], cur = [], i, s, st, m;
+        for (i = 0; i < raw.length; i++) {
+            s = trim(raw[i]);
+            if (s === "") { if (cur.length) { blocks.push(cur); cur = []; } continue; }
+            st = "white";
+            if ((m = s.match(/^\*(.+)\*$/))) { st = "red"; s = m[1]; }
+            else if ((m = s.match(/^!(.+)!$/))) { st = "big"; s = m[1]; }
+            else if ((m = s.match(/^_(.+)_$/))) { st = "outline"; s = m[1]; }
+            s = trim(s);
+            if (!s) { continue; }
+            cur.push({ text: s, style: st, words: s.split(/\s+/), times: [] });
+        }
+        if (cur.length) { blocks.push(cur); }
+        return blocks;
+    }
+
+    function getMarkerTimes(comp) {
+        var t = [], mp = null, i;
+        try { if (comp.selectedLayers.length > 0) { mp = comp.selectedLayers[0].property("ADBE Marker"); } } catch (e) {}
+        if (!mp || mp.numKeys === 0) { try { mp = comp.markerProperty; } catch (e2) { mp = null; } }
+        if (mp) { for (i = 1; i <= mp.numKeys; i++) { t.push(mp.keyTime(i)); } }
+        return t;
+    }
+
+    /* ---------------- property helpers (re-fetch to avoid invalid refs) ---------------- */
+    function animators(l) { return l.property("ADBE Text Properties").property("ADBE Text Animators"); }
+    function addAnimator(l, name) {
+        animators(l).addProperty("ADBE Text Animator");
+        var idx = animators(l).numProperties;
+        animators(l).property(idx).name = name;
+        return idx;
+    }
+    function A(l, idx) { return animators(l).property(idx); }
+    function addAnimProp(l, idx, match, val) {
+        try {
+            A(l, idx).property("ADBE Text Animator Properties").addProperty(match);
+            A(l, idx).property("ADBE Text Animator Properties").property(match).setValue(val);
+        } catch (e) {}
+    }
+    function addSelector(l, idx, match) {
+        A(l, idx).property("ADBE Text Selectors").addProperty(match);
+        return A(l, idx).property("ADBE Text Selectors").numProperties;
+    }
+    function SEL(l, idx, sIdx) { return A(l, idx).property("ADBE Text Selectors").property(sIdx); }
+    function setAdv(l, idx, sIdx, match, val) {
+        try { SEL(l, idx, sIdx).property("ADBE Text Range Advanced").property(match).setValue(val); } catch (e) {}
+    }
+
+    /* ---------------- text layer creation ---------------- */
+    function makeTextLayer(comp, line, S) {
+        var H = comp.height, l = comp.layers.addText(line.text);
+        var tp = l.property("ADBE Text Properties").property("ADBE Text Document");
+        var td = tp.value, size;
+        try { td.resetCharStyle(); td.resetParagraphStyle(); } catch (e) {}
+        if (line.style === "white") {
+            size = H * S.smallPct / 100;
+            td.font = S.fontWhite; td.tracking = -15;
+            td.applyFill = true; td.fillColor = [1, 1, 1]; td.applyStroke = false;
+        } else if (line.style === "red") {
+            size = H * S.redPct / 100;
+            td.font = S.fontHeavy; td.tracking = -45;
+            td.applyFill = true; td.fillColor = S.red; td.applyStroke = false;
+        } else if (line.style === "big") {
+            size = H * S.bigPct / 100;
+            td.font = S.fontHeavy; td.tracking = -40;
+            td.applyFill = true; td.fillColor = [1, 1, 1]; td.applyStroke = false;
+        } else { // outline
+            size = H * S.redPct / 100;
+            td.font = S.fontHeavy; td.tracking = -40;
+            td.applyFill = false; td.applyStroke = true;
+            td.strokeColor = S.red; td.strokeWidth = Math.max(2, size * 0.035);
+        }
+        td.fontSize = Math.round(size);
+        try { td.justification = ParagraphJustification.CENTER_JUSTIFY; } catch (e2) {}
+        tp.setValue(td);
+        l.name = "KT " + (line.style === "white" ? "" : "[" + line.style + "] ") + line.text;
+        line.size = size;
+        return l;
+    }
+
+    /* Reveal: word-pop (white) or typewriter letter-pop (emphasis) */
+    function addReveal(l, line, S, fd) {
+        var isWhite = line.style === "white";
+        var ai = addAnimator(l, "Reveal");
+        addAnimProp(l, ai, "ADBE Text Opacity", 0);
+        if (isWhite) {
+            addAnimProp(l, ai, "ADBE Text Scale 3D", [70, 70, 100]);
+            addAnimProp(l, ai, "ADBE Text Position 3D", [0, line.size * 0.35, 0]);
+            addAnimProp(l, ai, "ADBE Text Blur", [6, 6]);
+        } else {
+            addAnimProp(l, ai, "ADBE Text Scale 3D", [45, 45, 100]);
+            addAnimProp(l, ai, "ADBE Text Position 3D", [0, line.size * 0.18, 0]);
+            addAnimProp(l, ai, "ADBE Text Rotation", rnd(-12, 12));
+        }
+        var si = addSelector(l, ai, "ADBE Text Selector");
+        setAdv(l, ai, si, "ADBE Text Range Type2", isWhite ? 3 : 2); // 3 = Words, 2 = Characters excl. spaces
+        setAdv(l, ai, si, "ADBE Text Range Shape", 1);                // Square
+
+        // build keyframes
+        var units = [], total = 0, i;
+        for (i = 0; i < line.words.length; i++) {
+            var u = isWhite ? 1 : Math.max(1, charCount(line.words[i]));
+            units.push(u); total += u;
+        }
+        var startP = SEL(l, ai, si).property("ADBE Text Percent Start");
+        var cum = 0, charTimes = [], j;
+        for (i = 0; i < line.words.length; i++) {
+            var t0 = line.times[i];
+            var dur = isWhite ? S.popFrames * fd : units[i] * S.charFrames * fd;
+            var t1 = t0 + Math.max(fd, dur);
+            if (i + 1 < line.words.length && t1 > line.times[i + 1] - fd * 0.5) {
+                t1 = Math.max(t0 + fd * 0.5, line.times[i + 1] - fd * 0.5);
+            }
+            startP.setValueAtTime(t0, cum / total * 100);
+            cum += units[i];
+            startP.setValueAtTime(t1, cum / total * 100);
+            if (!isWhite) {   // moment each character starts to appear (for the white flash)
+                for (j = 0; j < units[i]; j++) { charTimes.push(t0 + (t1 - t0) * j / units[i]); }
+            }
+        }
+        // easing
+        try {
+            for (i = 1; i <= startP.numKeys; i++) {
+                if (isWhite) {
+                    startP.setTemporalEaseAtKey(i, [new KeyframeEase(0, 70)], [new KeyframeEase(0, 70)]);
+                } else {
+                    startP.setInterpolationTypeAtKey(i, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
+                }
+            }
+        } catch (e) {}
+        return charTimes;
+    }
+
+    /* v2: WHITE ELECTRIC FLASH — each letter flickers white as it appears (+ optional glow burst) */
+    function addFlash(l, line, S, charTimes, fd) {
+        if (!charTimes || !charTimes.length) { return; }
+        var P = flashPattern(S.flashFrames);
+        var ai = addAnimator(l, "White Flash");
+        addAnimProp(l, ai, "ADBE Text Fill Color", [1, 1, 1]);
+        if (line.style === "outline") { addAnimProp(l, ai, "ADBE Text Stroke Color", [1, 1, 1]); }
+        addAnimProp(l, ai, "ADBE Text Scale 3D", [100 + S.flashScale, 100 + S.flashScale, 100]);
+        var si = addSelector(l, ai, "ADBE Text Expressible Selector");
+        try { SEL(l, ai, si).property("ADBE Text Range Type2").setValue(2); } catch (e) {}   // chars excl. spaces
+        try { SEL(l, ai, si).property("ADBE Text Expressible Amount").expression =
+            flashSelectorExpr(charTimes, fd, P, S.flashAmt); } catch (e1) {}
+
+        if (!S.flashGlow) { return; }
+        try {
+            l.property("ADBE Effect Parade").addProperty("ADBE Glo2");
+            var fx = l.property("ADBE Effect Parade").property(l.property("ADBE Effect Parade").numProperties);
+            fx.name = "KT Flash Glow";
+            try { fx.property("ADBE Glo2-0002").setValue(85); } catch (e2) {}                 // threshold: only white glows
+            try { fx.property("ADBE Glo2-0003").setValue(Math.max(10, line.size * 0.3)); } catch (e3) {} // radius
+            try { fx.property("ADBE Glo2-0004").expression = glowExpr(charTimes, fd, P, S.glowAmt); } catch (e4) {}
+        } catch (e5) {}
+    }
+
+    /* v2: CURVED SWING-IN + FRONT-BACK SETTLE SHAKE (layer transform expressions) */
+    function addMotion(l, line, S, fd) {
+        var dir;
+        if (S.swingDir === 1) { dir = -1; }            // from left
+        else if (S.swingDir === 2) { dir = 1; }        // from right
+        else if (S.swingDir === 3) { dir = Math.random() < 0.5 ? -1 : 1; }
+        else { dir = (S.swingCount % 2 === 0) ? -1 : 1; }   // alternate
+        S.swingCount++;
+        var arc = S.arcDir === 1 ? -1 : (S.arcDir === 2 ? (Math.random() < 0.5 ? -1 : 1) : 1);
+        var o = {
+            t0: line.times[0], d: S.swingFrames * fd,
+            A: S.swing ? S.swingAngle : 0, dir: dir, R: l.containingComp.height * S.swingRadius / 100, arc: arc,
+            dec: S.shakeDecay, freq: S.shakeFreq,
+            sh: S.shake ? line.size * S.shakePush / 100 : 0,
+            dep: S.shake ? S.shakeDepth : 0,
+            s0: S.swing ? S.swingScale : 100
+        };
+        var tg = l.property("ADBE Transform Group");
+        try { tg.property("ADBE Position").expression = posExpr(o); } catch (e) {}
+        try { tg.property("ADBE Rotate Z").expression = rotExpr(o); } catch (e1) {}
+        try { tg.property("ADBE Scale").expression = scaleExpr(o); } catch (e2) {}
+    }
+
+    /* Curved baseline: per-character rotation (linear) + lift (parabola) */
+    function addArc(l, line, S) {
+        var n = charCount(line.text);
+        if (n < 3) { return; }
+        var sign = (Math.random() < 0.72) ? 1 : -1;   // mostly arches, sometimes smiles
+        var k = Math.min(1, n / 8) * S.arcAmt / 100;
+        var rot = sign * rnd(10, 16) * k;
+        var lift = sign * line.size * rnd(0.18, 0.28) * k;
+        var expRot = "n=textTotal; k=(n>1)?((textIndex-1)/(n-1))*2-1:0; k*100;";
+        var expLift = "n=textTotal; k=(n>1)?((textIndex-1)/(n-1))*2-1:0; (1-k*k)*100;";
+
+        var a1 = addAnimator(l, "Arc Rotate");
+        addAnimProp(l, a1, "ADBE Text Rotation", rot);
+        var s1 = addSelector(l, a1, "ADBE Text Expressible Selector");
+        try { SEL(l, a1, s1).property("ADBE Text Range Type2").setValue(2); } catch (e) {}
+        try { SEL(l, a1, s1).property("ADBE Text Expressible Amount").expression = expRot; } catch (e1) {}
+
+        var a2 = addAnimator(l, "Arc Lift");
+        addAnimProp(l, a2, "ADBE Text Position 3D", [0, -lift, 0]);
+        var s2 = addSelector(l, a2, "ADBE Text Expressible Selector");
+        try { SEL(l, a2, s2).property("ADBE Text Range Type2").setValue(2); } catch (e2) {}
+        try { SEL(l, a2, s2).property("ADBE Text Expressible Amount").expression = expLift; } catch (e3) {}
+    }
+
+    /* Static random per-letter offset/rotation (the "bouncy" letter look) */
+    function addJitter(l, line, S) {
+        var ai = addAnimator(l, "Jitter");
+        addAnimProp(l, ai, "ADBE Text Position 3D", [0, line.size * 0.09 * S.jitAmt / 100, 0]);
+        addAnimProp(l, ai, "ADBE Text Rotation", 7 * S.jitAmt / 100);
+        var si = addSelector(l, ai, "ADBE Text Wiggly Selector");
+        var sel = function () { return SEL(l, ai, si); };
+        try { sel().property("ADBE Text Range Type2").setValue(2); } catch (e) {}
+        try { sel().property("ADBE Text Temporal Freq").setValue(0); } catch (e1) {}      // wiggles/sec = 0 -> frozen
+        try { sel().property("ADBE Text Character Correlation").setValue(0); } catch (e2) {}
+        try { sel().property("ADBE Text Wiggly Random Seed").setValue(Math.floor(rnd(1, 9999))); } catch (e3) {}
+    }
+
+    /* Optional exit: letters vanish left -> right at block end */
+    function addExit(l, line, S, tEnd, fd) {
+        var ai = addAnimator(l, "Exit");
+        addAnimProp(l, ai, "ADBE Text Opacity", 0);
+        addAnimProp(l, ai, "ADBE Text Scale 3D", [60, 60, 100]);
+        addAnimProp(l, ai, "ADBE Text Blur", [10, 10]);
+        var si = addSelector(l, ai, "ADBE Text Selector");
+        setAdv(l, ai, si, "ADBE Text Range Type2", 2);
+        setAdv(l, ai, si, "ADBE Text Range Shape", 1);
+        var endP = SEL(l, ai, si).property("ADBE Text Percent End");
+        endP.setValueAtTime(tEnd - S.exitFrames * fd, 0);
+        endP.setValueAtTime(tEnd, 100);
+    }
+
+    /* Pixel / mosaic glitch on entrance (like "EXTEND", "1000") */
+    function addGlitch(l, t, fd) {
+        try {
+            var fxp = l.property("ADBE Effect Parade");
+            fxp.addProperty("ADBE Mosaic");
+            var fx = l.property("ADBE Effect Parade").property(l.property("ADBE Effect Parade").numProperties);
+            fx.name = "KT Pixel Glitch";
+            fx.property(1).setValuesAtTimes([t, t + 2 * fd, t + 4 * fd], [5, 12, 30]);
+            fx.property(2).setValuesAtTimes([t, t + 2 * fd, t + 4 * fd], [3, 6, 14]);
+            try { fx.property(3).setValue(1); } catch (e0) {}
+            var op = l.property("ADBE Effect Parade").property(fx.propertyIndex)
+                      .property("ADBE Effect Built In Params").property("ADBE Effect Mask Opacity");
+            op.setValueAtTime(t, 100);
+            op.setValueAtTime(t + 5 * fd, 100);
+            op.setValueAtTime(t + 6 * fd, 0);
+            for (var i = 1; i <= op.numKeys; i++) {
+                op.setInterpolationTypeAtKey(i, KeyframeInterpolationType.HOLD, KeyframeInterpolationType.HOLD);
+            }
+        } catch (e) {}
+    }
+
+    function addShadow(l) {
+        try {
+            l.property("ADBE Effect Parade").addProperty("ADBE Drop Shadow");
+            var fx = l.property("ADBE Effect Parade").property(l.property("ADBE Effect Parade").numProperties);
+            fx.property("ADBE Drop Shadow-0002").setValue(35 * 2.55); // opacity (0-255 scale)
+            fx.property("ADBE Drop Shadow-0004").setValue(3);         // distance
+            fx.property("ADBE Drop Shadow-0005").setValue(18);        // softness
+        } catch (e) {}
+    }
+
+    /* ---------------- build one scene/block ---------------- */
+    function buildBlock(comp, block, bi, S) {
+        var fd = comp.frameDuration, W = comp.width, H = comp.height, i;
+        var tIn = block.start, tOut = block.end;
+        if (tOut > comp.duration) { comp.duration = tOut; }
+
+        var nul = comp.layers.addNull();
+        nul.name = "KT Block " + (bi + 1);
+        nul.inPoint = tIn; nul.outPoint = tOut;
+        nul.property("ADBE Transform Group").property("ADBE Position").setValue([W / 2, H / 2]);
+        if (S.drift) {
+            var dx = rnd(-1, 1) * W * 0.02, dy = rnd(-1, 1) * H * 0.015;
+            nul.property("ADBE Transform Group").property("ADBE Scale").expression =
+                "s=linear(time,inPoint,outPoint,100," + (100 + S.driftAmt) + "); [s,s];";
+            nul.property("ADBE Transform Group").property("ADBE Position").expression =
+                "value+[linear(time,inPoint,outPoint,0," + dx.toFixed(2) + "),linear(time,inPoint,outPoint,0," + dy.toFixed(2) + ")];";
+        }
+
+        var layers = [];
+        for (i = 0; i < block.length; i++) {
+            var line = block[i];
+            var l = makeTextLayer(comp, line, S);
+            l.inPoint = tIn; l.outPoint = tOut;
+            var charTimes = addReveal(l, line, S, fd);
+            var emph = line.style !== "white";
+            if (S.flash && (line.style === "red" || line.style === "outline" || (S.flashBig && line.style === "big"))) {
+                addFlash(l, line, S, charTimes, fd);
+            }
+            if (emph && S.arc) { addArc(l, line, S); }
+            if (emph && S.jitter) { addJitter(l, line, S); }
+            if (S.exit) { addExit(l, line, S, tOut, fd); }
+            if (S.shadow) { addShadow(l); }
+            if (emph && S.glitch && line.style === "red" && Math.random() < 0.4) { addGlitch(l, line.times[0], fd); }
+            if (S.mblur) { l.motionBlur = true; }
+            l.property("ADBE Transform Group").property("ADBE Rotate Z").setValue(emph ? rnd(-7, 7) : rnd(-2, 2));
+            if ((S.swing || S.shake) && (emph || S.motionSmall)) { addMotion(l, line, S, fd); }
+            layers.push(l);
+        }
+
+        // ---- layout (measure when fully revealed) ----
+        var tm = Math.max(tIn, tOut - fd * (S.exit ? S.exitFrames + 1 : 1));
+        var rects = [], totalH = 0, ov;
+        for (i = 0; i < layers.length; i++) {
+            var r = layers[i].sourceRectAtTime(tm, false);
+            rects.push(r);
+            layers[i].property("ADBE Transform Group").property("ADBE Anchor Point")
+                .setValue([r.left + r.width / 2, r.top + r.height / 2]);
+        }
+        var overlaps = [0];
+        totalH = rects[0].height;
+        for (i = 1; i < rects.length; i++) {
+            var bothBig = block[i].style !== "white" || block[i - 1].style !== "white";
+            ov = Math.min(rects[i].height, rects[i - 1].height) * (bothBig ? S.overlap / 100 : 0.05);
+            overlaps.push(ov);
+            totalH += rects[i].height - ov;
+        }
+        var vpos = S.vpos;
+        if (vpos === 3) { vpos = Math.floor(Math.random() * 3); }
+        var cy = H * [0.5, 0.36, 0.64][vpos];
+        var y = cy - totalH / 2;
+        for (i = 0; i < layers.length; i++) {
+            y -= overlaps[i];
+            var h = rects[i].height, w = rects[i].width;
+            var x = W / 2 + rnd(-1, 1) * W * S.spread / 100 * (block[i].style === "white" ? 1 : 0.5);
+            var m = W * 0.04;
+            if (w > W - 2 * m) { x = W / 2; }
+            else {
+                if (x - w / 2 < m) { x = m + w / 2; }
+                if (x + w / 2 > W - m) { x = W - m - w / 2; }
+            }
+            layers[i].property("ADBE Transform Group").property("ADBE Position").setValue([x, y + h / 2]);
+            y += h;
+            layers[i].parent = nul;
+        }
+        nul.moveToBeginning();
+    }
+
+    /* ---------------- main ---------------- */
+    function run(S, txt) {
+        var comp = app.project.activeItem;
+        if (!(comp && comp instanceof CompItem)) { alert("Please open/select a composition first."); return; }
+        var blocks = parseText(txt);
+        if (!blocks.length) { alert("Text box is empty."); return; }
+        var fd = comp.frameDuration;
+        var mk = S.markers ? getMarkerTimes(comp) : [];
+        var wi = 0, nextFree = comp.time, b, li, w, last = comp.time;
+
+        for (b = 0; b < blocks.length; b++) {
+            blocks[b].start = null;
+            for (li = 0; li < blocks[b].length; li++) {
+                var line = blocks[b][li];
+                line.times = [];
+                for (w = 0; w < line.words.length; w++) {
+                    var wt = (wi < mk.length) ? mk[wi] : nextFree;
+                    if (blocks[b].start === null) { blocks[b].start = wt; }
+                    line.times.push(wt);
+                    last = wt;
+                    nextFree = wt + S.wordFrames * fd;
+                    wi++;
+                }
+            }
+            blocks[b].lastWord = last;
+            nextFree = last + S.holdFrames * fd;
+        }
+        for (b = 0; b < blocks.length; b++) {
+            var e = (b + 1 < blocks.length) ? blocks[b + 1].start : blocks[b].lastWord + S.holdFrames * fd;
+            if (e <= blocks[b].lastWord) { e = blocks[b].lastWord + S.holdFrames * fd; }
+            blocks[b].end = e;
+        }
+        if (S.mblur) { comp.motionBlur = true; }
+        S.swingCount = 0;
+        for (b = 0; b < blocks.length; b++) { buildBlock(comp, blocks[b], b, S); }
+    }
+
+    function fontFromSelected() {
+        var comp = app.project.activeItem;
+        if (comp && comp instanceof CompItem && comp.selectedLayers.length) {
+            var l = comp.selectedLayers[0];
+            if (l instanceof TextLayer) {
+                return l.property("ADBE Text Properties").property("ADBE Text Document").value.font;
+            }
+        }
+        alert("Select a text layer that already uses the font you want.");
+        return null;
+    }
+
+    /* ---------------- UI ----------------
+       Layout fix: the old single long column (with a fake scrollbar) did not scroll in AE,
+       so lower controls were unreachable. Controls are now split into TABS, so every tab is
+       short and fits in a small docked panel. CREATE button is always visible at the bottom. */
+    function buildUI(thisObj) {
+        var p = (thisObj instanceof Panel) ? thisObj : new Window("palette", SCRIPT, undefined, { resizeable: true });
+        p.orientation = "column"; p.alignChildren = ["fill", "top"]; p.spacing = 4; p.margins = 6;
+
+        var tabs = p.add("tabbedpanel");
+        tabs.alignment = ["fill", "fill"]; tabs.alignChildren = ["fill", "top"];
+        tabs.preferredSize = [320, 300]; tabs.minimumSize = [220, 120];
+
+        function tab(name) {
+            var t = tabs.add("tab", undefined, name);
+            t.orientation = "column"; t.alignChildren = ["fill", "top"]; t.spacing = 4; t.margins = [6, 8, 6, 6];
+            return t;
+        }
+        function row(parent, label, def, w) {
+            var g = parent.add("group"); g.alignChildren = ["left", "center"]; g.spacing = 4;
+            var s = g.add("statictext", undefined, label); s.preferredSize.width = 120;
+            var e = g.add("edittext", undefined, def); e.preferredSize.width = w || 60;
+            return e;
+        }
+
+        // ---- TAB 1 : Text ----
+        var tT = tab("Text");
+        tT.add("statictext", undefined, "1 line = 1 layer, blank line = new scene");
+        var et = tT.add("edittext", undefined, gs("text", SAMPLE), { multiline: true, scrolling: true, wantReturn: true });
+        et.alignment = ["fill", "fill"]; et.preferredSize = [280, 170]; et.minimumSize = [150, 60];
+        tT.add("statictext", undefined, "*red*   !BIG white!   _outline_   plain = small");
+
+        // ---- TAB 2 : Timing ----
+        var tTi = tab("Timing");
+        var eWord = row(tTi, "Frames / word", gs("word", "6"));
+        var eChar = row(tTi, "Frames / letter", gs("char", "1"));
+        var ePop = row(tTi, "Word pop length", gs("pop", "3"));
+        var eHold = row(tTi, "Hold after scene", gs("hold", "14"));
+        var cMark = tTi.add("checkbox", undefined, "Sync words to markers");
+        cMark.value = gs("mark", "false") === "true";
+        tTi.add("statictext", undefined, "(markers of selected layer, else comp markers)");
+
+        // ---- TAB 3 : Look (size / color / font) ----
+        var tL = tab("Look");
+        var eSmall = row(tL, "Small size % of H", gs("small", "6"));
+        var eRed = row(tL, "Red size % of H", gs("redp", "15"));
+        var eBig = row(tL, "Big white % of H", gs("big", "12"));
+        var eColor = row(tL, "Red color (hex)", gs("color", "#CC0000"), 80);
+        function fontRow(label, k, def) {
+            var g = tL.add("group"); g.alignChildren = ["left", "center"]; g.spacing = 4;
+            g.add("statictext", undefined, label).preferredSize.width = 70;
+            var e = g.add("edittext", undefined, gs(k, def)); e.preferredSize.width = 150;
+            var b = g.add("button", undefined, "Get"); b.preferredSize = [40, 22];
+            b.onClick = function () { var f = fontFromSelected(); if (f) { e.text = f; } };
+            return e;
+        }
+        var eFW = fontRow("Light font", "fw", "Arial-BoldMT");
+        var eFH = fontRow("Heavy font", "fh", "Arial-Black");
+
+        // ---- TAB 4 : Layout ----
+        var tLa = tab("Layout");
+        var gV = tLa.add("group"); gV.alignChildren = ["left", "center"]; gV.spacing = 4;
+        gV.add("statictext", undefined, "Block position").preferredSize.width = 120;
+        var dV = gV.add("dropdownlist", undefined, ["Center", "Upper", "Lower", "Random"]);
+        dV.selection = parseInt(gs("vpos", "0"), 10) || 0;
+        var eSpread = row(tLa, "Side spread %", gs("spread", "8"));
+        var eOverlap = row(tLa, "Big overlap %", gs("overlap", "18"));
+        var eArc = row(tLa, "Curve amount %", gs("arcAmt", "100"));
+        var eJit = row(tLa, "Jitter amount %", gs("jitAmt", "100"));
+
+        // ---- TAB 5 : Options ----
+        var tO = tab("Options"); tO.alignChildren = ["left", "top"];
+        function cb(label, k, def) { var x = tO.add("checkbox", undefined, label); x.value = gs(k, def) === "true"; return x; }
+        var cArc = cb("Curved baseline on big words", "arc", "true");
+        var cJit = cb("Random letter jitter", "jit", "true");
+        var cGl = cb("Pixel glitch on some red words", "glitch", "true");
+        var cDrift = cb("Slow push / drift (per scene)", "drift", "true");
+        var cMB = cb("Motion blur", "mb", "true");
+        var cSh = cb("Soft drop shadow", "sh", "true");
+        var cEx = cb("Exit animation (else hard cut)", "exit", "false");
+
+        // ---- TAB 6 : Flash (v2 white electric flash) ----
+        var tF = tab("Flash");
+        function cbx(parent, label, k, def) { var x = parent.add("checkbox", undefined, label); x.value = gs(k, def) === "true"; return x; }
+        var cFl = cbx(tF, "White flash on red / outline letters", "flash", "true");
+        var cFlB = cbx(tF, "Also flash BIG white words", "flashBig", "false");
+        var cFlG = cbx(tF, "Glow burst with the flash", "flashGlow", "true");
+        var eFlF = row(tF, "Flash length (frames)", gs("flashF", "6"));
+        var eFlA = row(tF, "Flash strength %", gs("flashA", "100"));
+        var eFlS = row(tF, "Flash scale-up %", gs("flashS", "12"));
+        var eGl = row(tF, "Glow intensity", gs("glowA", "2.5"));
+
+        // ---- TAB 7 : Motion (v2 curved swing-in + front-back settle) ----
+        var tM = tab("Motion");
+        var gM = tM.add("group"); gM.spacing = 6;
+        var cSw = cbx(gM, "Curved swing-in", "swing", "true");
+        var cSk = cbx(gM, "Front-back shake", "shake", "true");
+        var cMs = cbx(tM, "Also move small white text", "motionSmall", "false");
+        function dd(parent, label, items, k, def) {
+            var g = parent.add("group"); g.alignChildren = ["left", "center"]; g.spacing = 4;
+            g.add("statictext", undefined, label).preferredSize.width = 120;
+            var d = g.add("dropdownlist", undefined, items);
+            d.selection = parseInt(gs(k, def), 10) || 0;
+            return d;
+        }
+        var dDir = dd(tM, "Comes from", ["Alternate L/R", "Left", "Right", "Random"], "swDir", "0");
+        var dArc = dd(tM, "Curve", ["Rises from below", "Drops from above", "Random"], "arcDir", "0");
+        var eSwF = row(tM, "Swing length (frames)", gs("swF", "9"));
+        var eSwA = row(tM, "Swing angle (deg)", gs("swA", "40"));
+        var eSwR = row(tM, "Curve radius % of H", gs("swR", "55"));
+        var eSwS = row(tM, "Start scale %", gs("swS", "70"));
+        var eShP = row(tM, "Shake push % of size", gs("shP", "12"));
+        var eShD = row(tM, "Depth punch %", gs("shD", "10"));
+        var eShF = row(tM, "Shake speed (Hz)", gs("shF", "3.5"));
+        var eShK = row(tM, "Shake decay", gs("shK", "5.5"));
+
+        tabs.selection = 0;
+
+        // ---- bottom buttons (always visible) ----
+        var gb = p.add("group"); gb.alignment = ["fill", "bottom"]; gb.spacing = 4;
+        var bGo = gb.add("button", undefined, "CREATE ANIMATION"); bGo.alignment = ["fill", "center"];
+        var bSample = gb.add("button", undefined, "Sample"); bSample.preferredSize.width = 60;
+
+        bSample.onClick = function () { et.text = SAMPLE; tabs.selection = 0; };
+
+        bGo.onClick = function () {
+            var S = {
+                wordFrames: num(eWord.text, 6), charFrames: num(eChar.text, 1), popFrames: num(ePop.text, 3),
+                holdFrames: num(eHold.text, 14), markers: cMark.value,
+                smallPct: num(eSmall.text, 6), redPct: num(eRed.text, 15), bigPct: num(eBig.text, 12),
+                red: hexToRGB(eColor.text), fontWhite: trim(eFW.text), fontHeavy: trim(eFH.text),
+                vpos: dV.selection ? dV.selection.index : 0, spread: num(eSpread.text, 8),
+                overlap: num(eOverlap.text, 18), arcAmt: num(eArc.text, 100), jitAmt: num(eJit.text, 100),
+                arc: cArc.value, jitter: cJit.value, glitch: cGl.value, drift: cDrift.value, driftAmt: 4,
+                mblur: cMB.value, shadow: cSh.value, exit: cEx.value, exitFrames: 4,
+                flash: cFl.value, flashBig: cFlB.value, flashGlow: cFlG.value,
+                flashFrames: Math.max(2, num(eFlF.text, 6)), flashAmt: num(eFlA.text, 100),
+                flashScale: num(eFlS.text, 12), glowAmt: num(eGl.text, 2.5),
+                swing: cSw.value, shake: cSk.value, motionSmall: cMs.value,
+                swingDir: dDir.selection ? dDir.selection.index : 0, arcDir: dArc.selection ? dArc.selection.index : 0,
+                swingFrames: Math.max(1, num(eSwF.text, 9)), swingAngle: num(eSwA.text, 40),
+                swingRadius: num(eSwR.text, 55), swingScale: num(eSwS.text, 70),
+                shakePush: num(eShP.text, 12), shakeDepth: num(eShD.text, 10),
+                shakeFreq: num(eShF.text, 3.5), shakeDecay: Math.max(0.1, num(eShK.text, 5.5)), swingCount: 0
+            };
+            ss("flash", cFl.value); ss("flashBig", cFlB.value); ss("flashGlow", cFlG.value); ss("flashF", eFlF.text);
+            ss("flashA", eFlA.text); ss("flashS", eFlS.text); ss("glowA", eGl.text); ss("swing", cSw.value);
+            ss("shake", cSk.value); ss("motionSmall", cMs.value); ss("swDir", S.swingDir); ss("arcDir", S.arcDir);
+            ss("swF", eSwF.text); ss("swA", eSwA.text); ss("swR", eSwR.text); ss("swS", eSwS.text);
+            ss("shP", eShP.text); ss("shD", eShD.text); ss("shF", eShF.text); ss("shK", eShK.text);
+            ss("text", et.text); ss("word", eWord.text); ss("char", eChar.text); ss("pop", ePop.text);
+            ss("hold", eHold.text); ss("mark", cMark.value); ss("small", eSmall.text); ss("redp", eRed.text);
+            ss("big", eBig.text); ss("color", eColor.text); ss("fw", eFW.text); ss("fh", eFH.text);
+            ss("vpos", S.vpos); ss("spread", eSpread.text); ss("overlap", eOverlap.text); ss("arcAmt", eArc.text);
+            ss("jitAmt", eJit.text); ss("arc", cArc.value); ss("jit", cJit.value); ss("glitch", cGl.value);
+            ss("drift", cDrift.value); ss("mb", cMB.value); ss("sh", cSh.value); ss("exit", cEx.value);
+
+            app.beginUndoGroup(SCRIPT);
+            try { run(S, et.text); }
+            catch (err) { alert("Error: " + err.toString() + (err.line ? " (line " + err.line + ")" : "")); }
+            app.endUndoGroup();
+        };
+
+        p.onResizing = p.onResize = function () { this.layout.resize(); };
+        p.layout.layout(true);
+        p.layout.resize();
+        if (p instanceof Window) { p.center(); p.show(); }
+        return p;
+    }
+
+    buildUI(thisObj);
+})(this);
