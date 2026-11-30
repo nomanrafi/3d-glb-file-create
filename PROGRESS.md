@@ -1,12 +1,12 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: IN PROGRESS (TASK 3 = v5, Session #8)
-- Current: TASK 3 → T3.9 docs (Bangla description v5 section + README "New in v5")
+- Overall: DONE (TASK 3 = v5, Session #8)
+- Current: TASK 3 complete
 - Last action: Session #8 verified v5 code is complete (engine + UI: Shake tab, shadow rows, FX intensity rows,
   Undo/Redo/Reset buttons, Ctrl+Z keydown, undo group in try/finally). Added scripts/test_ui_mock.js
   (mock ScriptUI: build panel, edit->undo->redo, reset, undo after reset, Ctrl+Z, empty history -> AE Undo cmd 16) = ALL PASS.
-- NEXT ACTION: append v5 section to after-effects/KineticText_invideoStyle_description_bn.txt and README.md, mark DONE.
+- NEXT ACTION: none — wait for user feedback from real After Effects testing.
 - Project runs?: AE not available; checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`,
   `node scripts/test_expressions.js` (60 pass), `node scripts/test_ui_mock.js` (all pass)
 - Last updated: 2026-11-30 21:40 (Asia/Dhaka) by Session #8
@@ -45,7 +45,7 @@ accha ami chacchi je aro koyekta feature add korte ei script a, jemon text ta je
 - [x] T3.6 Text shadow controls (Drop Shadow effect, colour picker)
 - [x] T3.7 FX upgrade (stronger defaults + intensity sliders)
 - [x] T3.8 node --check + tests for new expressions; bump label to v5
-- [ ] T3.9 Bangla description + README v5; PROGRESS DONE; final push
+- [x] T3.9 Bangla description + README v5; PROGRESS DONE; final push
 
 ## TASK 2 (Session #5, copied exactly from the user's chat message)
 ami chai text animation er aro advanced ultra creative minded kichu feature add koro jeno, ar akta feature add koro je text gula jeno end time ure jay like thanos snap korar por jemon manush ash er moto ure jay oirokom, abar arekta feature add koro jeno ami decide korte pari je text animation ta kon dik diye asbe, dan dik diye asbe naki bam dik diye asbe naki upor naki niche dik diye. Echara o aro advanced feature add koro digital creative mknded. Ar eigula task sundor kore guchiye details kore new task add koro age repo progress ba jetate save korle porer agent ra bujbe.

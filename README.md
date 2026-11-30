@@ -22,8 +22,17 @@ Per-line entry side (v4): start a line with `[L]` `[R]` `[T]` `[B]`, e.g. `[T]*e
 - **Exit style chooser**: None, Fade+shrink, Thanos dust, Digital glitch-out, Fly-out.
 - **FX tab**: decode/scramble text, RGB-split glitch, shine wave, neon flicker (all off by default).
 
+## New in v5
+- **Shake tab**: "Smooth along curve" (default) — after arriving, the word slides back/forward on the same curve it came in on, smooth decaying, no bounce. v4 recoil mode still available.
+- **Reset to defaults** button (keeps your text; undoable).
+- **Undo / Redo fixed**: panel settings history with Ctrl/Cmd+Z, Ctrl/Cmd+Y, Ctrl/Cmd+Shift+Z and buttons; each CREATE is one AE undo step; focus returns to the comp viewer.
+- **Thanos ash fixed**: no pre-snap floating; letters darken to ash, erode edge-in (Roughen Edges), letter-coloured flakes drift and rise.
+- **Text shadow controls** (Look tab): on/off, colour, opacity, distance, softness, angle.
+- **Stronger FX** with intensity controls: scramble tint, RGB split, shine glow, neon hum.
+
 ## Checks (no AE needed)
 ```
 cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js
 node scripts/test_expressions.js
+node scripts/test_ui_mock.js   # mock ScriptUI: panel build, undo/redo, reset
 ```

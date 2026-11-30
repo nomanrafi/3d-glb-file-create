@@ -34,3 +34,4 @@ Result: SUCCESS
 - Configured git credentials (token hidden); cloned repo. SUCCESS
 - `node --check /tmp/k.js` → SUCCESS; `node scripts/test_expressions.js` → 60/60 PASS
 - `node scripts/test_ui_mock.js` → first run ERROR (mock lacked preferredSize / tab text), fixed mock → ALL PASS
+- Docs v5 written (Bangla description + README). DONE.
