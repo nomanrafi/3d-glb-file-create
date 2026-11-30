@@ -55,3 +55,11 @@ E. EXITS / TRANSITIONS
 ## 4. Gap list vs script (status at Session #2 start, commit 1e0583c)
 - Session #1 (without video) added: per-char white flash, curved swing-in, front-back shake, Flash/Motion UI tabs (`addFlash`, `addMotion`, `addArc`, `flashPattern` in the jsx). NOT yet verified (no scripts/test_expressions.js exists).
 - Still to check/add against this video: double-flicker pattern (white→red→white→red), white glow + motion-blur streak during flash, red pixel-square glitch blocks on first line, white outline ghost echo, arched baseline per big word, continuous slow drift/push-in, white flash transition between blocks, per-letter fly-in mode (EXTEND).
+
+## 5. Session #3 re-verification (watched closeups frame by frame again)
+Confirmed sections 3A–3C are correct. Extra details seen:
+- "ended" (4.3 s): letters sit on an ARCH (each letter rotated along the curve, middle letters higher). Entry frame = whole word white/over-exposed with red fringe + heavy motion blur, coming in rotated from the left/top; next frame red; next frame white again (double flicker); then red. After landing the arched word keeps a small ROTATION + POSITION wobble (tilts back and forth a few degrees, ~3 swings) — that is the "samne pichone" shake, not vertical.
+- "consistency" (15.9 s): enters from below-right on a tilted baseline (~-12°); flash frames show a white smeared GHOST copy stretched downward/behind the red word (motion-blur trail), pattern white → red → white(ghost) → red. Then the word settles with a slow slide (~10 px) + tiny scale pulse.
+- Small white connector words ("and the", "too soon") TYPE ON per character, starting with letters overlapping (tracking negative, "andhe") and then tracking opens to normal over ~6 frames. No flash on white words.
+- Big white words ("face," "voice,") stack tightly, overlap each other (negative leading), and the speaker/mic sits IN FRONT of the text (depth layering — needs a roto/matte in AE; script can only offer "put text under a chosen layer").
+- Earlier words stay on screen and the whole group drifts/scales slowly until the shot cut.
