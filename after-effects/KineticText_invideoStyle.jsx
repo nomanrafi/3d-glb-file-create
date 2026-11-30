@@ -54,7 +54,7 @@
 
 (function KineticTextPanel(thisObj) {
 
-    var SCRIPT = "Kinetic Text (invideo style) v5";
+    var SCRIPT = "Kinetic Text (invideo style) v5.1";
     var KEY = "KineticTextInvideo_v1";   // kept so saved settings survive the v3 update
     var SAMPLE = "Have you\r*ever*\rfilmed\r*something*\rbut...\r\rthis\r*shot*\rwas\r!perfect,!\r\rYou get the\r*same*\r!face,!\r!voice!\rand the same\r*motion.*";
 
@@ -294,6 +294,10 @@
     function scrambleTintExpr(T, dur) {
         return "var T=" + arrStr(T) + ";var i=textIndex-1;var a=0;" +
             "if(i>=0&&i<T.length&&time>=T[i]&&time<T[i]+" + f4(dur) + "){a=100;}a;";
+    }
+    /* v5.1: whole-layer erosion amount: exactly 0 before tA, eases in (p^2) to amt at tB. */
+    function layerErodeExpr(tA, tB, amt) {
+        return "var p=clamp((time-" + f4(tA) + ")/" + f4(Math.max(0.0001, tB - tA)) + ",0,1);p*p*" + Number(amt).toFixed(2) + ";";
     }
     // @@EXPR-END
 
@@ -781,9 +785,10 @@
         addExprSel(l, wi, swirlExpr(t0, spread, cd, order, seed, 1.5));
         // 4) the glyph edges erode and turn to grain (whole layer, ramps up during the outro)
         if (S.erode) {
-            var ramp = function (amt) {
-                return "var p=clamp((time-" + t0.toFixed(4) + ")/" + od.toFixed(4) + ",0,1);p*p*" + amt.toFixed(2) + ";";
-            };
+            // v5.1: these effects act on the WHOLE layer. Starting them at t0 made letters that had not snapped
+            // yet wobble / float (Turbulent Displace moves every pixel). Now they stay at exactly 0 until the LAST
+            // letter has begun its own snap (t0 + spread), so still letters stay perfectly still.
+            var ramp = function (amt) { return layerErodeExpr(t0 + spread, t0 + od, amt); };
             try {
                 var td = addFx(l, "ADBE Turbulent Displace", "KT Dust Erode");
                 fxSet(td, ["ADBE Turbulent Displace-0002", "Amount"], ramp(60 * S.erodeAmt / 100), true);

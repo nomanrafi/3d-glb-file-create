@@ -11,3 +11,8 @@ Decision: built from the written description since no video was attached.
 ### Reference video stored in repo (Session #2)
 Decision: commit assets/reference/reference_video.mp4 (3.5 MB) + frame sheets + REFERENCE_VIDEO.md.
 Why: user said earlier agents failed because they never saw the video; the repo is the only memory.
+
+### v5.1 layer-wide erosion timing (Session #9)
+Decision: Turbulent Displace + Scatter (whole-layer effects) stay 0 until t0+spread (last letter starts its snap).
+Why: user wants letters perfectly still before they turn to ash; layer effects cannot be staggered per letter.
+Roughen Edges border still ramps from t0 (edges fray slightly first, like the film); per-letter drift/swirl unchanged.

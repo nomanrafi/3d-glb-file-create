@@ -4,7 +4,7 @@
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const src = fs.readFileSync(path.join(__dirname, "../after-effects/KineticText_invideoStyle.jsx"), "utf8");
 const block = src.split("@@EXPR-BEGIN")[1].split("// @@EXPR-END")[0].replace(/^[^\n]*\n/, "");
-const L = new Function(block + "\nreturn {arrStr,flashPattern,revealCharExpr,ghostExpr,pixelExpr,flashSelectorExpr,glowExpr,posExpr,rotExpr,scaleExpr,dirVec,staggerExpr,glitchOutExpr,scrambleExpr,rgbAnchorExpr,rgbOpacityExpr,shineExpr,neonExpr,ashPosExpr,ashOpacityExpr,ashScaleExpr,ashRotExpr,pathCore,posPathExpr,rotPathExpr,scalePathExpr,swirlExpr,erodeBorderExpr,ashFillExpr,shineGlowExpr,neonGlowExpr};")();
+const L = new Function(block + "\nreturn {arrStr,flashPattern,revealCharExpr,ghostExpr,pixelExpr,flashSelectorExpr,glowExpr,posExpr,rotExpr,scaleExpr,dirVec,staggerExpr,glitchOutExpr,scrambleExpr,rgbAnchorExpr,rgbOpacityExpr,shineExpr,neonExpr,ashPosExpr,ashOpacityExpr,ashScaleExpr,ashRotExpr,pathCore,posPathExpr,rotPathExpr,scalePathExpr,swirlExpr,erodeBorderExpr,ashFillExpr,shineGlowExpr,neonGlowExpr,layerErodeExpr};")();
 
 function run(expr, env) {
   const clamp = (v, a, b) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
@@ -142,6 +142,10 @@ ok(pre === 0, "no swirl before snap");
 const post = [1,2,3,4,5,6].map(i => run(sw, { time: 3.5, textIndex: i, textTotal: 6 }));
 ok(post.some(x => x < 0) && post.some(x => x > 0) && post.every(x => Math.abs(x) <= 100), "swirl signed + bounded " + post);
 ok(run(L.erodeBorderExpr(2, 1, 40), { time: 1.5 }) === 0 && Math.abs(run(L.erodeBorderExpr(2, 1, 40), { time: 3 }) - 40) < 1e-9, "erode border ramp");
+// v5.1: whole-layer erosion stays 0 until the last letter snaps (no wobble on still letters)
+const le = L.layerErodeExpr(2.5, 3, 60);
+ok(run(le, { time: 2 }) === 0 && run(le, { time: 2.5 }) === 0, "layer erode 0 before last snap");
+ok(Math.abs(run(le, { time: 3 }) - 60) < 1e-9 && run(le, { time: 2.75 }) > 0, "layer erode ramps to full");
 const af = L.ashFillExpr(2, 1, [0.8, 0, 0], [0.5, 0.5, 0.5]);
 ok(JSON.stringify(run(af, { time: 1 })) === "[0.8,0,0,1]" && Math.abs(run(af, { time: 3 })[1] - 0.5) < 1e-9, "ash fill colour cools");
 ok(run(L.shineGlowExpr(1, 0.5, 0, 3), { time: 0.5 }) === 0 && run(L.shineGlowExpr(1, 0.5, 0, 3), { time: 1.25 }) > 2.9, "shine glow follows sweep");
