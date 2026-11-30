@@ -4,14 +4,14 @@
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const src = fs.readFileSync(path.join(__dirname, "../after-effects/KineticText_invideoStyle.jsx"), "utf8");
 const block = src.split("@@EXPR-BEGIN")[1].split("// @@EXPR-END")[0].replace(/^[^\n]*\n/, "");
-const L = new Function(block + "\nreturn {arrStr,flashPattern,revealCharExpr,ghostExpr,pixelExpr,flashSelectorExpr,glowExpr,posExpr,rotExpr,scaleExpr};")();
+const L = new Function(block + "\nreturn {arrStr,flashPattern,revealCharExpr,ghostExpr,pixelExpr,flashSelectorExpr,glowExpr,posExpr,rotExpr,scaleExpr,dirVec,staggerExpr,glitchOutExpr,scrambleExpr,rgbAnchorExpr,rgbOpacityExpr,shineExpr,neonExpr,ashPosExpr,ashOpacityExpr,ashScaleExpr,ashRotExpr};")();
 
 function run(expr, env) {
   const clamp = (v, a, b) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
   const linear = (t, a, b, c, d) => { const p = clamp((t - a) / (b - a), 0, 1); return c + (d - c) * p; };
   let seed = 1; const seedRandom = (s) => { seed = s; };
   const random = () => { const x = Math.sin(seed * 9301 + 49297) * 233280; return x - Math.floor(x); };
-  const { time, textIndex = 1, value = 0 } = env;
+  const { time, textIndex = 1, textTotal = 1, value = 0 } = env;
   return eval(expr);
 }
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
@@ -65,4 +65,53 @@ ok(maxS > 2 && maxS <= 8.01, "depth punch in scale " + maxS);
 ok(Math.abs(run(L.rotExpr(o), { time: 1, value: 0 }) - 60) < 1e-6, "rotation follows arc");
 const oL = Object.assign({}, o, { dir: -1 });
 ok(run(L.posExpr(oL), { time: 1, value: base })[0] < base[0], "dir=-1 comes from the other side");
+
+// ================= v4 =================
+// vertical entry (ax=1): curve comes from top/bottom, shake only along Y (arrival axis), never X
+const oT = Object.assign({}, o, { ax: 1, dir: -1 });
+const tStart = run(L.posExpr(oT), { time: 1, value: base });
+ok(tStart[1] < base[1] - 100, "ax=1 dir=-1 starts above " + tStart);
+let vdx = 0, vdy = 0;
+for (let t = 1.5; t < 3; t += 0.01) { const p = run(L.posExpr(oT), { time: t, value: base }); vdx = Math.max(vdx, Math.abs(p[0] - base[0])); vdy = Math.max(vdy, Math.abs(p[1] - base[1])); }
+ok(vdx < 1e-9 && vdy > 5, "vertical entry: shake along Y only dx=" + vdx + " dy=" + vdy);
+ok(JSON.stringify(L.dirVec(0, -1)) === "[-1,0]" && JSON.stringify(L.dirVec(1, 1)) === "[0,1]", "dirVec");
+
+// Thanos dust stagger: 0 before, 100 after; order 0 = left char goes first
+const st = L.staggerExpr(2, 0.5, 0.4, 0, 77, 2);
+ok(run(st, { time: 1.9, textIndex: 1, textTotal: 5 }) === 0, "dust not started");
+ok(run(st, { time: 3.5, textIndex: 5, textTotal: 5 }) === 100, "dust done");
+ok(run(st, { time: 2.3, textIndex: 1, textTotal: 5 }) > run(st, { time: 2.3, textIndex: 5, textTotal: 5 }), "left->right order");
+const sr = L.staggerExpr(2, 0.5, 0.4, 2, 77, 2); const rv5 = [1,2,3,4,5].map(i => run(sr, { time: 3.5, textIndex: i, textTotal: 5 }));
+ok(rv5.every(x => x === 100), "random order all gone at end");
+
+// glitch-out
+const go = L.glitchOutExpr(2, 0.3, fd, 4, 9);
+ok(run(go, { time: 1.9, textIndex: 2 }) === 0 && run(go, { time: 3, textIndex: 2 }) === 100, "glitch-out window");
+
+// scramble: real text before/after, random glyph while appearing, spaces kept
+const scr = L.scrambleExpr([1, 1.1, 1.2], 0.1, fd, 5);
+ok(run(scr, { time: 0.5, value: "ab c" }) === "ab c", "scramble before = real");
+ok(run(scr, { time: 2, value: "ab c" }) === "ab c", "scramble after = real");
+const mid2 = run(scr, { time: 1.02, value: "ab c" }); ok(mid2 !== "ab c" && mid2.charAt(2) === " " && mid2.length === 4, "scrambling " + mid2);
+
+// RGB split
+ok(run(L.rgbOpacityExpr([1], 0.4, fd, 3, 0), { time: 1.05 }) === 100, "rgb burst on");
+ok(run(L.rgbOpacityExpr([1], 0.4, fd, 3, 0), { time: 3 }) === 0, "rgb off later (idle 0)");
+const ra = run(L.rgbAnchorExpr([1], 0.4, fd, 3, 0, 20, 1), { time: 1.0, value: [0, 0] }); ok(ra[0] > 10, "rgb anchor shift " + ra);
+
+// shine peak travels first -> last
+const sh = L.shineExpr(1, 0.6, 0.18, 0);
+ok(run(sh, { time: 0.5, textIndex: 1, textTotal: 5 }) === 0, "no shine before");
+ok(run(sh, { time: 1.15, textIndex: 1, textTotal: 5 }) > run(sh, { time: 1.15, textIndex: 5, textTotal: 5 }), "shine starts at first letter");
+
+// neon: stays in 0..value
+let nOk = true; for (let t = 0; t < 3; t += fd) { const v = run(L.neonExpr(1, 8, fd, 4, 0.03), { time: t, value: 100 }); if (!(v >= 0 && v <= 100)) nOk = false; }
+ok(nOk, "neon bounded");
+
+// ash flakes: born at (x,y), move with wind, fade out after life
+const ap0 = run(L.ashPosExpr(2, 10, 20, 300, -100, 0, 1, 7), { time: 1 }); ok(ap0[0] === 10 && ap0[1] === 20, "ash at birth point");
+const ap1 = run(L.ashPosExpr(2, 10, 20, 300, -100, 0, 1, 7), { time: 3 }); ok(ap1[0] > 100 && ap1[1] < 0, "ash blown by wind " + ap1);
+ok(run(L.ashOpacityExpr(2, 1, fd), { time: 1.9 }) === 0 && run(L.ashOpacityExpr(2, 1, fd), { time: 4 }) === 0, "ash fades");
+ok(run(L.ashOpacityExpr(2, 1, fd), { time: 2.2 }) > 50, "ash visible");
+ok(run(L.ashScaleExpr(2, 1), { time: 3 })[0] < 40, "ash shrinks");
 console.log("ALL " + n + " EXPRESSION TESTS PASSED");

@@ -1056,7 +1056,7 @@
 
         var tabs = p.add("tabbedpanel");
         tabs.alignment = ["fill", "fill"]; tabs.alignChildren = ["fill", "top"];
-        tabs.preferredSize = [320, 300]; tabs.minimumSize = [220, 120];
+        tabs.preferredSize = [340, 420]; tabs.minimumSize = [220, 120];
 
         function tab(name) {
             var t = tabs.add("tab", undefined, name);
