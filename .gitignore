@@ -1,0 +1,14 @@
+node_modules/
+.venv/
+__pycache__/
+.cache/
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+.git-credentials
+.DS_Store
+Thumbs.db
+scripts/logs/autopush.log
+scripts/logs/autopush.heartbeat
