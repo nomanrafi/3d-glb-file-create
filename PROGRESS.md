@@ -1,19 +1,15 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: IN PROGRESS (TASK 3 = v5, Session #7)
-- Current: TASK 3 → wiring v5 builders into AE functions (T3.4/T3.5) then UI refactor (T3.2/T3.3/T3.6/T3.7)
-- Last action: added v5 expression builders inside @@EXPR block (pathCore/posPathExpr/rotPathExpr/scalePathExpr,
-  swirlExpr, erodeBorderExpr, ashFillExpr, shineGlowExpr, neonGlowExpr) + 13 tests (60/60 pass).
-- ROOT CAUSES FOUND: (a) Thanos "floating at start" = addDust() "Dust Swirl" Wiggly selector is in mode ADD
-  (default), so it wiggles every letter from frame 1. Fix = swirlExpr (no wiggly). (b) "only opacity" = blur 0.3*size
-  + small/few flakes. Fix = Roughen Edges erosion, flakes coloured like letter -> ash, more/larger flakes, less blur.
-  (c) Ctrl+Z: undo group exists, but keyboard focus stays in the ScriptUI panel so AE never gets Ctrl+Z, and panel
-  setting edits are not AE actions at all. Fix = panel history (settings undo/redo) + forward to AE Undo (cmd 16) /
-  Redo (cmd 2035) + Undo button + give focus back to comp viewer after CREATE.
-- NEXT ACTION: wire posPathExpr etc. into addMotion() (S.shakeMode 0 = along curve), swirlExpr + Roughen into addDust().
-- Project runs?: AE not available on agent computer; check with `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js` + `node scripts/test_expressions.js`
-- Last updated: 2026-11-30 21:10 (Asia/Dhaka) by Session #7
+- Overall: IN PROGRESS (TASK 3 = v5, Session #8)
+- Current: TASK 3 → T3.9 docs (Bangla description v5 section + README "New in v5")
+- Last action: Session #8 verified v5 code is complete (engine + UI: Shake tab, shadow rows, FX intensity rows,
+  Undo/Redo/Reset buttons, Ctrl+Z keydown, undo group in try/finally). Added scripts/test_ui_mock.js
+  (mock ScriptUI: build panel, edit->undo->redo, reset, undo after reset, Ctrl+Z, empty history -> AE Undo cmd 16) = ALL PASS.
+- NEXT ACTION: append v5 section to after-effects/KineticText_invideoStyle_description_bn.txt and README.md, mark DONE.
+- Project runs?: AE not available; checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`,
+  `node scripts/test_expressions.js` (60 pass), `node scripts/test_ui_mock.js` (all pass)
+- Last updated: 2026-11-30 21:40 (Asia/Dhaka) by Session #8
 
 ## TASK 3 (Session #7, copied exactly from the user's chat message)
 accha ami chacchi je aro koyekta feature add korte ei script a, jemon text ta jei line a start a asbe oi line ei aktu back kore abar oi line ei aktu samne jabe abar oi line ei back kore abar samne jabe, but present a jeta ache oita position er left right a samne pichone giye halka aktu bounce kore ba, ami chai jei line a character gula asbe jei bhabe curve hoye asbe oibhabe curve hoyei samne pichone giye smooth shake korbe kono bounce na, ei akta new feature add korbe. Ar puro script ta abar jeno default a jei settings thake oi default setting a back korar akta option rakhbe reset to default settings. Erpor arekta feature kaj kore na ei script a, jemon kono setting korlam but window er ctrl+z press korle undo hoy na, so aita fix korbe. Ar thanos er ash effect er surute character gula elomela thake, mone hoy edik odike floating kortese, but ami aita chai na, ar thanos er outro ash effect ta valo kore bujha jay na, mone hoy just opacity ta komlo airokom, so aita fix korbe. Ar text er shadow barano komanor akta option rakhbe, shadow color o jeno change kora jay aitao. Ar fx er jei koyta effects ache oigula besi akta bujha jay na, so aro better kore upgrade korba.
@@ -42,13 +38,13 @@ accha ami chacchi je aro koyekta feature add korte ei script a, jemon text ta je
 ### TASK 3 plan (micro-tasks)
 - [x] T3.1 Read v4 jsx: settings S/defaults, save/load settings, UI tabs, buildBlock, shake expr,
        dust outro, FX, undo groups. Archive v4 copy to archive/KineticText_invideoStyle_v4.jsx
-- [ ] T3.2 Undo fix (beginUndoGroup/endUndoGroup in try/finally around every AE-modifying action)
-- [ ] T3.3 Reset-to-default button (DEFAULTS object copy, re-apply to UI, clear app.settings)
-- [ ] T3.4 Path-follow smooth shake mode (Motion tab dropdown: Recoil (v4) / Along curve (smooth))
-- [ ] T3.5 Thanos ash rewrite (no pre-snap float; charcoal colour, grain dissolve, wind drift)
-- [ ] T3.6 Text shadow controls (Drop Shadow effect, colour picker)
-- [ ] T3.7 FX upgrade (stronger defaults + intensity sliders)
-- [ ] T3.8 node --check + tests for new expressions; bump label to v5
+- [x] T3.2 Undo fix (beginUndoGroup/endUndoGroup in try/finally around every AE-modifying action)
+- [x] T3.3 Reset-to-default button (DEFAULTS object copy, re-apply to UI, clear app.settings)
+- [x] T3.4 Path-follow smooth shake mode (Motion tab dropdown: Recoil (v4) / Along curve (smooth))
+- [x] T3.5 Thanos ash rewrite (no pre-snap float; charcoal colour, grain dissolve, wind drift)
+- [x] T3.6 Text shadow controls (Drop Shadow effect, colour picker)
+- [x] T3.7 FX upgrade (stronger defaults + intensity sliders)
+- [x] T3.8 node --check + tests for new expressions; bump label to v5
 - [ ] T3.9 Bangla description + README v5; PROGRESS DONE; final push
 
 ## TASK 2 (Session #5, copied exactly from the user's chat message)
@@ -125,6 +121,7 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 - User's instruction file saved as AI_AGENT_INSTRUCTIONS.md (token redacted).
 
 ## Session History
+- Session #8: resumed at UI step (Session #7 stopped by usage policy during mock UI test; UI code was already pushed by auto-checkpoint d0f73ff). Wrote + passed scripts/test_ui_mock.js.
 - Session #7: user gave TASK 3 (v5: path-follow smooth shake, reset defaults, Ctrl+Z undo fix, Thanos ash fix, shadow controls, FX upgrade).
 - Session #6: resumed at C.1; verified v4 (syntax OK, 47 tests pass); wrote Bangla v4 docs (Motion direction, Outro, FX tabs) + README; TASK 2 DONE.
 - Session #5: user gave TASK 2 (v4: Thanos dust outro, direction chooser, creative FX). Plan written.

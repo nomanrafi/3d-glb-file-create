@@ -1,0 +1,54 @@
+// Mock-ScriptUI smoke test: builds the panel in Node, then exercises edit -> undo -> redo -> reset.
+// Run: node scripts/test_ui_mock.js   (no After Effects needed)
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync(__dirname + '/../after-effects/KineticText_invideoStyle.jsx', 'utf8');
+const store = {}; const cmds = []; let fail = 0;
+function ok(c, m) { if (c) console.log('PASS ' + m); else { fail++; console.log('FAIL ' + m); } }
+const all = [];
+function Ctl(type, a, b, c) {
+  this.type = type; this.children = []; this.preferredSize = {}; this.minimumSize = {}; this.graphics = { font: {}, newPen() {}, newBrush() {}, foregroundColor: null, PenType: {}, BrushType: {} }; this.layout = { layout() {}, resize() {} };
+  this.text = (type === 'edittext' || type === 'statictext' || type === 'button' || type === 'checkbox' || type === 'tab') ? (b === undefined ? '' : String(b)) : '';
+  this.value = false; this.enabled = true; this.listeners = {};
+  if (type === 'dropdownlist') { this.items = (b || []).map((t, i) => ({ text: t, index: i })); this._sel = this.items[0] || null; }
+  all.push(this);
+}
+Ctl.prototype.add = function (type, a, b, c) { const k = new Ctl(type, a, b, c); k.parent = this; this.children.push(k); return k; };
+Ctl.prototype.addEventListener = function (n, f) { this.listeners[n] = f; };
+Object.defineProperty(Ctl.prototype, 'selection', {
+  get() { return this.type === 'dropdownlist' ? this._sel : this._tsel; },
+  set(v) { if (this.type === 'dropdownlist') this._sel = (typeof v === 'number') ? this.items[v] : v; else this._tsel = v; }
+});
+function Window(t, n) { Ctl.call(this, 'window'); } Window.prototype = Object.create(Ctl.prototype);
+Window.prototype.center = function () {}; Window.prototype.show = function () {};
+function Panel() {} function CompItem() {}
+const app = {
+  settings: { haveSetting: (s, k) => (s + '|' + k) in store, getSetting: (s, k) => store[s + '|' + k], saveSetting: (s, k, v) => { store[s + '|' + k] = v; } },
+  executeCommand: id => cmds.push(id), beginUndoGroup() {}, endUndoGroup() {}, project: { activeItem: null },
+  findMenuCommandId: () => 0
+};
+const ctx = { app, Window, Panel, CompItem, alert: m => console.log('ALERT', m), confirm: () => true, $: { writeln() {} } };
+ctx.this = ctx; vm.createContext(ctx);
+try { vm.runInContext(src, ctx, { filename: 'k.jsx' }); ok(true, 'panel builds without error'); }
+catch (e) { ok(false, 'panel build threw: ' + e.stack); process.exit(1); }
+const btn = l => all.find(c => c.type === 'button' && c.text.indexOf(l) === 0);
+const lbl = l => { const s = all.find(c => c.type === 'statictext' && c.text === l); return s && s.parent.children[s.parent.children.indexOf(s) + 1]; };
+const bUndo = btn('Undo'), bRedo = btn('Redo'), bReset = btn('Reset'), bGo = all.find(c => c.type === 'button' && /CREATE/i.test(c.text));
+ok(bUndo && bRedo && bReset, 'Undo / Redo / Reset buttons exist');
+const tabNames = all.filter(c => c.type === 'tab').map(c => c.text); console.log('tabs:', tabNames.join(', '));
+ok(tabNames.includes('Shake'), 'Shake tab exists');
+const shO = lbl('Shadow opacity %'); ok(shO && shO.text === '35', 'shadow opacity default 35');
+shO.text = '70'; shO.onChange(); ok(store['KineticText_invideoStyle|shO'] === '70' || Object.values(store).includes('70'), 'edit saved to settings');
+bUndo.onClick(); ok(shO.text === '35', 'undo restores 35');
+bRedo.onClick(); ok(shO.text === '70', 'redo re-applies 70');
+const shM = all.find(c => c.type === 'dropdownlist' && c.items[0] && c.items[0].text === 'Smooth along curve');
+shM.selection = 1; shM.onChange();
+bReset.onClick(); ok(shO.text === '35' && shM.selection.index === 0, 'reset restores defaults');
+bUndo.onClick(); ok(shO.text === '70' && shM.selection.index === 1, 'undo after reset restores user settings');
+// keyboard Ctrl+Z
+const p = all[0]; const kd = p.listeners.keydown; ok(!!kd, 'keydown handler installed');
+kd({ ctrlKey: true, keyName: 'Z', preventDefault() {} }); ok(shM.selection.index === 0, 'Ctrl+Z undoes dropdown change');
+// empty history forwards to AE undo
+for (let i = 0; i < 10; i++) bUndo.onClick(); ok(cmds.includes(16), 'empty history forwards to AE Undo (16)');
+// CREATE with no comp should not crash
+if (bGo) { try { bGo.onClick(); ok(true, 'CREATE without comp handled'); } catch (e) { ok(false, 'CREATE threw ' + e); } }
+console.log(fail ? fail + ' FAILED' : 'ALL UI MOCK TESTS PASSED'); process.exit(fail ? 1 : 0);
