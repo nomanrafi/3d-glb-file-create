@@ -19,7 +19,16 @@ ei repo te after effects folder a akta jsx file ache aita muloto akta after effe
 - [ ] Bangla description updated; pushed to main
 
 ## Plan
-- [ ] Step 1: Implement v2 script  ← IN PROGRESS
+- [ ] Step 1: Implement v3 script (gap list from REFERENCE_VIDEO.md sec 4/5)  ← IN PROGRESS
+  - [ ] 1.2a flash pattern white(2f)→red(2f)→white(1f)→red + streak blur in flash animator
+  - [ ] 1.2b settle shake: add rotation wobble (rotExpr) ; drift: add rotation drift on block null
+  - [ ] 1.2c new style #WORD# = per-letter fly-in, spaced, then tracking tightens
+  - [ ] 1.2d small white words type on per char with overlapping tracking that opens
+  - [ ] 1.2e white OUTLINE ghost echo layer (opacity = flash envelope, offset behind arrival)
+  - [ ] 1.2f red/white pixel-square glitch shape layer on red intro
+  - [ ] 1.2g white flash transition solid between scenes (option, default off)
+  - [ ] 1.2h option: place text under selected layer (roto subject in front)
+  - [ ] 1.2i UI rows/checkboxes for all of the above
 - [ ] Step 2: Verify (node --check, expression tests)
 - [ ] Step 3: Update Bangla description + README, final push
 
