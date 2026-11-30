@@ -46,3 +46,4 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 - Session #1: started NEW TASK; pushed v2 jsx (1e0583c), stopped by usage limit before tests.
 - Session #2: resumed; user attached the reference video; analysed it frame by frame and saved video + REFERENCE_VIDEO.md + frame sheets.
 - Session #3: resumed at 1.2; user re-sent the reference video (identical to assets/reference/reference_video.mp4); re-verified analysis, added REFERENCE_VIDEO.md section 5.
+- Session #4: resumed at Step 2 (v3 jsx already pushed in 49798a1); node --check OK; wrote scripts/test_expressions.js (25 pass).

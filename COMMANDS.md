@@ -9,3 +9,8 @@ Result: SUCCESS
 - Configured git credentials (token hidden); cloned repo → SUCCESS
 - ffmpeg -i ref.mp4 -vf fps=4 / closeups at 24fps → montage contact sheets → SUCCESS (saved to assets/reference/frames/)
 - Copied reference video to assets/reference/reference_video.mp4 (3.5 MB) → SUCCESS
+
+### Session #4
+- Configured git credentials (token hidden); cloned repo → SUCCESS
+- cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js → SUCCESS (syntax OK)
+- node scripts/test_expressions.js → SUCCESS (25 expression tests passed)

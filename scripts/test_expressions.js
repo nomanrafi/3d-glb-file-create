@@ -1,0 +1,68 @@
+// Unit tests for the AE expression-string builders in after-effects/KineticText_invideoStyle.jsx.
+// Extracts the code between @@EXPR-BEGIN / @@EXPR-END, builds expressions, then evaluates them
+// in a tiny simulated AE expression environment. Run: node scripts/test_expressions.js
+const fs = require("fs"), path = require("path"), assert = require("assert");
+const src = fs.readFileSync(path.join(__dirname, "../after-effects/KineticText_invideoStyle.jsx"), "utf8");
+const block = src.split("@@EXPR-BEGIN")[1].split("// @@EXPR-END")[0].replace(/^[^\n]*\n/, "");
+const L = new Function(block + "\nreturn {arrStr,flashPattern,revealCharExpr,ghostExpr,pixelExpr,flashSelectorExpr,glowExpr,posExpr,rotExpr,scaleExpr};")();
+
+function run(expr, env) {
+  const clamp = (v, a, b) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
+  const linear = (t, a, b, c, d) => { const p = clamp((t - a) / (b - a), 0, 1); return c + (d - c) * p; };
+  let seed = 1; const seedRandom = (s) => { seed = s; };
+  const random = () => { const x = Math.sin(seed * 9301 + 49297) * 233280; return x - Math.floor(x); };
+  const { time, textIndex = 1, value = 0 } = env;
+  return eval(expr);
+}
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
+const fd = 1 / 30;
+
+// flash pattern: white 2f, red 2f, white 1f
+const P = L.flashPattern(5); ok(JSON.stringify(P) === "[100,100,0,0,85]", "pattern " + P);
+ok(L.flashPattern(9).length === 9 && L.flashPattern(1).length === 2, "pattern length");
+
+// flash selector per character
+const T = [1.0, 1.1, 1.2];
+const fs1 = L.flashSelectorExpr(T, fd, P, 100);
+ok(run(fs1, { time: 0.9, textIndex: 1 }) === 0, "no flash before char appears");
+ok(run(fs1, { time: 1.0 + 0.5 * fd, textIndex: 1 }) === 100, "char1 white at frame 0");
+ok(run(fs1, { time: 1.0 + 2.5 * fd, textIndex: 1 }) === 0, "char1 red at frame 2");
+ok(run(fs1, { time: 1.0 + 4.5 * fd, textIndex: 1 }) > 50, "char1 white again at frame 4");
+ok(run(fs1, { time: 1.0 + 0.5 * fd, textIndex: 2 }) === 0, "char2 not yet flashing");
+ok(run(fs1, { time: 2, textIndex: 3 }) === 0, "flash ends");
+
+// glow + ghost follow strongest flash
+ok(Math.abs(run(L.glowExpr(T, fd, P, 2), { time: 1.0 + 0.5 * fd }) - 2) < 1e-9, "glow peak");
+ok(run(L.ghostExpr(T, fd, P, 60), { time: 1.0 + 0.5 * fd }) === 60, "ghost peak");
+ok(run(L.ghostExpr(T, fd, P, 60), { time: 3 }) === 0, "ghost off");
+
+// reveal
+const rv = L.revealCharExpr(T, 0.2);
+ok(run(rv, { time: 0.5, textIndex: 1 }) === 100, "hidden before");
+ok(run(rv, { time: 1.2, textIndex: 1 }) === 0, "landed after");
+const mid = run(rv, { time: 1.1, textIndex: 1 }); ok(mid > 0 && mid < 50, "eased mid " + mid);
+
+// pixels deterministic and bounded
+const px = L.pixelExpr(1, fd, 6, 123, 0.55);
+const a = run(px, { time: 1.05 }), b = run(px, { time: 1.05 });
+ok(a === b && (a === 0 || a === 100), "pixel stable"); ok(run(px, { time: 0.5 }) === 0 && run(px, { time: 3 }) === 0, "pixel window");
+
+// motion: curved swing-in then FRONT-BACK shake only (no up-down after arrival)
+const o = { t0: 1, d: 0.5, A: 60, dir: 1, R: 400, arc: 1, dec: 6, freq: 3, sh: 30, wob: 2, s0: 70, dep: 8 };
+const base = [960, 540];
+const pStart = run(L.posExpr(o), { time: 1, value: base });
+ok(Math.abs(pStart[0] - base[0]) > 100 && Math.abs(pStart[1] - base[1]) > 50, "starts off along a curve " + pStart);
+const pMid = run(L.posExpr(o), { time: 1.2, value: base });
+ok(pMid[1] - base[1] > 0 && pMid[1] < pStart[1], "curved path (y moves non-linearly)");
+let maxDy = 0, maxDx = 0;
+for (let t = 1.5; t < 3; t += 0.01) { const p = run(L.posExpr(o), { time: t, value: base }); maxDy = Math.max(maxDy, Math.abs(p[1] - base[1])); maxDx = Math.max(maxDx, Math.abs(p[0] - base[0])); }
+ok(maxDy < 1e-9, "no up-down shake after arrival, dy=" + maxDy);
+ok(maxDx > 5 && maxDx <= 30, "front-back shake present, dx=" + maxDx);
+ok(Math.abs(run(L.posExpr(o), { time: 5, value: base })[0] - base[0]) < 0.1, "shake decays");
+const sc = run(L.scaleExpr(o), { time: 1, value: [100, 100] }); ok(Math.abs(sc[0] - 70) < 1e-6, "scale starts at s0");
+let maxS = 0; for (let t = 1.5; t < 3; t += 0.01) maxS = Math.max(maxS, Math.abs(run(L.scaleExpr(o), { time: t, value: [100, 100] })[0] - 100));
+ok(maxS > 2 && maxS <= 8.01, "depth punch in scale " + maxS);
+ok(Math.abs(run(L.rotExpr(o), { time: 1, value: 0 }) - 60) < 1e-6, "rotation follows arc");
+const oL = Object.assign({}, o, { dir: -1 });
+ok(run(L.posExpr(oL), { time: 1, value: base })[0] < base[0], "dir=-1 comes from the other side");
+console.log("ALL " + n + " EXPRESSION TESTS PASSED");
