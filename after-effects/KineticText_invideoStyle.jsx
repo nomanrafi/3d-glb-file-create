@@ -35,11 +35,26 @@
       * Small white words type on letter by letter, letters start overlapped and the tracking opens.
       * #word# per-letter fly-in, slow camera drift incl. rotation, optional white flash
         transition between scenes, optional "put text under selected layer" (roto subject in front).
+
+    v4 (Session #5 — "ultra creative" update):
+      * THANOS-SNAP DUST OUTRO : at the end of every scene the letters turn to ash, crumble
+                                 (Turbulent Displace + Scatter erosion) and blow away in the
+                                 wind as hundreds of tiny ash flakes (shape-layer particles).
+                                 Wind direction, order (random like the movie), length, strength.
+      * ENTRY DIRECTION        : choose where words come from: Left / Right / Top / Bottom /
+                                 alternate / cycle / random. Per line override with a tag at the
+                                 start of the line:  [L] [R] [T] [B]   e.g.  [T]*ever*
+                                 The curve, the front-back settle shake, the ghost echo and the
+                                 per-letter slide all follow the chosen side.
+      * EXIT STYLE chooser     : None / Fade+shrink / Thanos dust / Digital glitch-out / Fly-out.
+      * DIGITAL FX (FX tab)    : decode/scramble "hacker" letters, RGB split (chromatic aberration)
+                                 burst on arrival + random idle glitches, shine wave sweeping over
+                                 big words, neon-tube flicker on _outline_ words.
     ===================================================================== */
 
 (function KineticTextPanel(thisObj) {
 
-    var SCRIPT = "Kinetic Text (invideo style)";
+    var SCRIPT = "Kinetic Text (invideo style) v4";
     var KEY = "KineticTextInvideo_v1";   // kept so saved settings survive the v3 update
     var SAMPLE = "Have you\r*ever*\rfilmed\r*something*\rbut...\r\rthis\r*shot*\rwas\r!perfect,!\r\rYou get the\r*same*\r!face,!\r!voice!\rand the same\r*motion.*";
 
@@ -123,11 +138,14 @@
             "var tt=time-t0-d;var s=0;if(tt>0){s=Math.exp(-" + o.dec.toFixed(3) + "*tt)*Math.sin(2*Math.PI*" + o.freq.toFixed(3) + "*tt);}";
     }
     /* Position: arc around pivot + forward/back recoil along the arrival direction (x only, no up-down). */
+    /* v4: o.ax = 0 horizontal (from left/right), 1 vertical (from top/bottom). The recoil shake is always
+       along the arrival axis ("samne pichone"), the curve bulge is on the other axis. */
     function posExpr(o) {
+        var X = o.ax ? 1 : 0, Y = o.ax ? 0 : 1;
         return motionCore(o) +
             "var v=[];for(var j=0;j<value.length;j++){v.push(value[j]);}" +
-            "v[0]+=R*Math.sin(r)-dir*" + o.sh.toFixed(2) + "*s;" +
-            "v[1]+=arc*R*(1-Math.cos(r));v;";
+            "v[" + X + "]+=R*Math.sin(r)-dir*" + o.sh.toFixed(2) + "*s;" +
+            "v[" + Y + "]+=arc*R*(1-Math.cos(r));v;";
     }
     /* Rotation follows the arc tangent while swinging. */
     function rotExpr(o) { return motionCore(o) + "value+arc*a+dir*" + (o.wob || 0).toFixed(3) + "*s;"; }
@@ -137,6 +155,86 @@
             "var k=linear(p,0,1," + (o.s0 / 100).toFixed(3) + ",1)*(1+" + (o.dep / 100).toFixed(3) + "*s);" +
             "var v=[];for(var j=0;j<value.length;j++){v.push(j<2?value[j]*k:value[j]);}v;";
     }
+
+    /* ================= v4 builders ================= */
+    function f4(x) { return Number(x).toFixed(4); }
+    /* Unit vector pointing from the final position toward the side the text comes FROM.
+       ax 0 = horizontal, 1 = vertical; dir -1 = left / top, +1 = right / bottom. */
+    function dirVec(ax, dir) { return ax ? [0, dir] : [dir, 0]; }
+    /* Staggered per-character progress 0..100 (Expressible Selector amount) used by dust / ash tint / fly-out.
+       order: 0 = left->right, 1 = right->left, 2 = random (Thanos), 3 = center -> out.
+       Char starts at t0 + f*spread (f in 0..1), takes cd seconds, eased with power pw (ease-in = slow start, then blows away). */
+    function staggerExpr(t0, spread, cd, order, seed, pw) {
+        return "var i=textIndex-1,n=Math.max(1,textTotal);var x=(n>1)?i/(n-1):0;" +
+            "seedRandom(" + seed + "+i*13,true);var rr=random();var o=" + order + ";" +
+            "var f=(o==1)?1-x:((o==2)?rr:((o==3)?Math.abs(x-0.5)*2:x));" +
+            "if(o!=2){f=clamp(f*0.8+rr*0.2,0,1);}" +
+            "var p=clamp((time-(" + f4(t0) + "+f*" + f4(spread) + "))/" + f4(Math.max(0.0001, cd)) + ",0,1);" +
+            "100*Math.pow(p," + (pw || 2) + ");";
+    }
+    /* Digital glitch-out: every char starts at a random time in [t0, t0+spread], blinks randomly for
+       `flick` frames, then stays hidden (100). */
+    function glitchOutExpr(t0, spread, fd, flick, seed) {
+        return "var i=textIndex-1;seedRandom(" + seed + "+i*7,true);var st=" + f4(t0) + "+random()*" + f4(spread) + ";" +
+            "var f=Math.floor((time-st)/" + fd.toFixed(6) + "+0.001);var a=0;" +
+            "if(f>=" + flick + "){a=100;}else if(f>=0){seedRandom(" + seed + "+i*7+f*31+101,true);a=(random()<0.5)?100:0;}a;";
+    }
+    /* Decode / scramble (Source Text): while char c is appearing (T[c] .. T[c]+dur) it shows a random glyph
+       that changes every frame, then resolves to the real letter. Spaces are kept. */
+    var SCRAMBLE_CHARS = "#%&$@*+=<>?/01XZ";
+    function scrambleExpr(T, dur, fd, seed) {
+        return "var T=" + arrStr(T) + ";var s=''+value;var o='';var c=0;var C='" + SCRAMBLE_CHARS + "';" +
+            "var f=Math.floor(time/" + fd.toFixed(6) + "+0.001);" +
+            "for(var j=0;j<s.length;j++){var ch=s.charAt(j);if(ch==' '){o+=ch;continue;}" +
+            "var t=(c<T.length)?T[c]:-1;" +
+            "if(t>=0&&time>=t&&time<t+" + f4(dur) + "){seedRandom(" + seed + "+c*31+f*7,true);" +
+            "o+=C.charAt(Math.floor(random()*C.length));}else{o+=ch;}c++;}o;";
+    }
+    /* RGB split envelope e (0..1): decaying burst after each time in B + random 3-frame idle bursts. */
+    function rgbCore(B, dur, fd, seed, idle) {
+        return "var B=" + arrStr(B) + ";var e=0;for(var q=0;q<B.length;q++){var t=time-B[q];" +
+            "if(t>=0&&t<" + f4(dur) + "){e=Math.max(e,Math.exp(-3*t/" + f4(dur) + "));}}" +
+            "var fr=Math.floor(time/" + fd.toFixed(6) + "+0.001);seedRandom(" + seed + "+Math.floor(fr/3)*11,true);" +
+            "if(random()<" + idle.toFixed(3) + "&&time>B[0]+" + f4(dur) + "){e=Math.max(e,0.6);}" +
+            "seedRandom(" + seed + "+fr*5,true);var jt=random()*2-1;";
+    }
+    /* Anchor shift of a colour copy (sgn -1 / +1): horizontal chromatic aberration, jittered each frame. */
+    function rgbAnchorExpr(B, dur, fd, seed, idle, off, sgn) {
+        return rgbCore(B, dur, fd, seed, idle) +
+            "var v=[];for(var j=0;j<value.length;j++){v.push(value[j]);}" +
+            "v[0]+=" + sgn + "*" + off.toFixed(2) + "*e*(0.7+0.6*Math.abs(jt));v[1]+=" + (off * 0.15).toFixed(2) + "*e*jt;v;";
+    }
+    function rgbOpacityExpr(B, dur, fd, seed, idle) { return rgbCore(B, dur, fd, seed, idle) + "(e>0.02)?100:0;"; }
+    /* Shine wave: a bright band sweeps over the characters (first -> last) starting at ts, lasting dur s.
+       every > 0 repeats the sweep every `every` seconds. w = band width (fraction of the word). */
+    function shineExpr(ts, dur, w, every) {
+        return "var n=Math.max(1,textTotal),x=(n>1)?(textIndex-1)/(n-1):0;var t=time-" + f4(ts) + ";" +
+            (every > 0 ? "if(t>0){t=t%" + f4(every) + ";}" : "") +
+            "var c=linear(t,0," + f4(dur) + ",-0.4,1.4);var d=(x-c)/" + Number(w).toFixed(3) + ";" +
+            "(t<0)?0:100*Math.exp(-d*d);";
+    }
+    /* Neon tube flicker on layer opacity: hard random drop-outs for N frames after t0, then rare buzz dips. */
+    function neonExpr(t0, N, fd, seed, idle) {
+        return "var fr=Math.floor((time-" + f4(t0) + ")/" + fd.toFixed(6) + "+0.001);var v=value;" +
+            "if(fr>=0){seedRandom(" + seed + "+fr*3,true);var r=random();" +
+            "if(fr<" + N + "){v=(r<0.45)?value*0.15:value;}else if(r<" + idle.toFixed(3) + "){v=value*0.35;}}v;";
+    }
+    /* Ash flake (shape group, parent layer space): born at tb at (x,y), drifts with wind (wx,wy px/s, accelerating)
+       plus a growing swirl of amplitude tu px. */
+    function ashPosExpr(tb, x, y, wx, wy, tu, life, seed) {
+        return "var t=Math.max(0,time-" + f4(tb) + ");var u=Math.min(1,t/" + f4(life) + ");seedRandom(" + seed + ",true);" +
+            "var ph=random()*6.2832,fq=0.6+random()*1.6;" +
+            "[" + x.toFixed(2) + "+(" + wx.toFixed(2) + ")*t*(0.4+u)+" + tu.toFixed(2) + "*u*Math.sin(fq*6.2832*t+ph)," +
+            y.toFixed(2) + "+(" + wy.toFixed(2) + ")*t*(0.4+u)+" + tu.toFixed(2) + "*u*Math.cos(fq*5.1*t+ph)];";
+    }
+    function ashOpacityExpr(tb, life, fd) {
+        var a = 2 * fd;
+        return "var t=time-" + f4(tb) + ";(t<0)?0:((t<" + f4(a) + ")?100*t/" + f4(a) + ":100*Math.max(0,1-(t-" + f4(a) + ")/" + f4(life) + "));";
+    }
+    function ashScaleExpr(tb, life) {
+        return "var u=clamp((time-" + f4(tb) + ")/" + f4(life) + ",0,1);var s=100*(1-0.7*u);[s,s];";
+    }
+    function ashRotExpr(tb, spin) { return "value+Math.max(0,time-" + f4(tb) + ")*" + spin.toFixed(1) + ";"; }
     // @@EXPR-END
 
     /* ---------------- parse pasted text ---------------- */
