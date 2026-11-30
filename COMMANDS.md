@@ -19,3 +19,8 @@ Result: SUCCESS
 ### Session #5
 - Configured git credentials (token hidden); cloned repo → SUCCESS
 - cp jsx → archive/KineticText_invideoStyle_v3.jsx → SUCCESS
+
+### Session #6
+- Configured git credentials (token hidden); cloned repo → SUCCESS
+- node --check /tmp/k.js → SUCCESS; node scripts/test_expressions.js → 47 pass
+- Inserted v4 sections into after-effects/KineticText_invideoStyle_description_bn.txt; README v4 section → SUCCESS

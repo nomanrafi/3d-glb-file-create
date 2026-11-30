@@ -1,12 +1,12 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: IN PROGRESS (TASK 2 = v4 features; TASK 1 = v3 is DONE, see below)
-- Current: Task 2 → Step A → micro-task A.1 (read jsx + plan)  ← IN PROGRESS
-- Last action: Session #5 started; user gave TASK 2 in chat (see "TASK 2" section).
-- NEXT ACTION: implement A.1..A.6 in after-effects/KineticText_invideoStyle.jsx (v4), then B (tests), C (docs).
-- Project runs?: AE not available on agent computer; check with `node --check` + `node scripts/test_expressions.js`
-- Last updated: 2026-11-30 18:05 (Asia/Dhaka) by Session #5
+- Overall: DONE (TASK 2 = v4 finished in Session #6; TASK 1 = v3 DONE)
+- Current: nothing in progress. Optional ideas for a future TASK 3 are listed under "Backlog".
+- Last action: Session #6 verified v4 code (node --check OK, 47/47 expression tests), wrote v4 docs (Bangla + README), marked plan done.
+- NEXT ACTION: wait for user feedback from testing in After Effects. If a bug is reported, fix in after-effects/KineticText_invideoStyle.jsx and add a test in scripts/test_expressions.js.
+- Project runs?: AE not available on agent computer; check with `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js` + `node scripts/test_expressions.js`
+- Last updated: 2026-11-30 18:30 (Asia/Dhaka) by Session #6
 
 ## TASK 2 (Session #5, copied exactly from the user's chat message)
 ami chai text animation er aro advanced ultra creative minded kichu feature add koro jeno, ar akta feature add koro je text gula jeno end time ure jay like thanos snap korar por jemon manush ash er moto ure jay oirokom, abar arekta feature add koro jeno ami decide korte pari je text animation ta kon dik diye asbe, dan dik diye asbe naki bam dik diye asbe naki upor naki niche dik diye. Echara o aro advanced feature add koro digital creative mknded. Ar eigula task sundor kore guchiye details kore new task add koro age repo progress ba jetate save korle porer agent ra bujbe.
@@ -20,23 +20,23 @@ ami chai text animation er aro advanced ultra creative minded kichu feature add 
 3. MORE "ultra creative / digital creative" features (agent's choice, all optional toggles).
 
 ### TASK 2 plan (micro-tasks)
-- [ ] A.1 Read current v3 jsx structure (settings S, UI tabs, per-block builder, expressions)
-- [ ] A.2 Entry direction dropdown (Auto-alternate / Left / Right / Top / Bottom / Random):
+- [x] A.1 Read current v3 jsx structure (settings S, UI tabs, per-block builder, expressions)
+- [x] A.2 Entry direction dropdown (Auto-alternate / Left / Right / Top / Bottom / Random):
       curve path, arrival shake axis, per-letter fly-in, ghost echo offset all use the direction vector
-- [ ] A.3 Thanos-snap dust outro: per-char text animator (wiggly position drift toward wind dir,
+- [x] A.3 Thanos-snap dust outro: per-char text animator (wiggly position drift toward wind dir,
       blur up, opacity down, staggered random order, colour to ash grey) + CC Particle World / Shape
       "ash particles" layer emitting from block bounds at out-point; options: wind direction, duration, strength
-- [ ] A.4 Extra creative FX (each a checkbox, default OFF unless safe):
+- [x] A.4 Extra creative FX (each a checkbox, default OFF unless safe):
       a) RGB split / chromatic aberration glitch on arrival (Channel shift via 3 layers or "Shift Channels"-free expr)
       b) Scramble / decode text ("hacker" random characters resolving to the real word) via Source Text expr
       c) Light sweep / shine pass across words after settle (CC Light Sweep)
       d) Neon glow pulse (Glow effect with wiggled intensity)
       e) Exit style chooser: None / Thanos dust / Glitch-out / Fly-out in direction
-- [ ] A.5 New "FX" tab in the ScriptUI panel for all new options (keep panel scrollable via tabs)
-- [ ] A.6 Bump version label to v4; archive v3 copy to archive/KineticText_invideoStyle_v3.jsx
-- [ ] B.1 node --check + extend scripts/test_expressions.js for new expressions
-- [ ] C.1 Update Bangla description (after-effects/KineticText_invideoStyle_description_bn.txt) + README
-- [ ] C.2 Final push, PROGRESS = DONE
+- [x] A.5 New "FX" tab in the ScriptUI panel for all new options (keep panel scrollable via tabs)
+- [x] A.6 Bump version label to v4; archive v3 copy to archive/KineticText_invideoStyle_v3.jsx
+- [x] B.1 node --check + extend scripts/test_expressions.js for new expressions
+- [x] C.1 Update Bangla description (after-effects/KineticText_invideoStyle_description_bn.txt) + README
+- [x] C.2 Final push, PROGRESS = DONE
 
 ## TASK 1 (v3, DONE)
 ## Task (copied exactly from the user)
@@ -63,7 +63,15 @@ ei repo te after effects folder a akta jsx file ache aita muloto akta after effe
 - [x] Step 2: Verify (node --check, expression tests) — 25/25 pass
 - [x] Step 3: Update Bangla description + README, final push
 
+### TASK 2 where the code lives (after-effects/KineticText_invideoStyle.jsx)
+- Direction: pickDir() / per-line tag parse (~line 246, ~633); exit + dust: ~line 687-805; FX: ~line 806; UI tabs Motion/Outro/FX: ~line 1160-1230.
+- Commits: eb1f030 (builders), 0efbeac (AE wiring), 184298e (UI), 6b84595 (tests), Session #6 docs commit.
+
+### Backlog (ideas for a possible TASK 3, NOT requested yet)
+- Lens flare / light leak burst on scene change; 3D extrude (AE 3D layers + camera orbit); audio-reactive scale (Convert Audio to Keyframes); kinetic word-split mask reveal; per-word colour gradient presets; preset save/load buttons.
+
 ## Problems / Notes
+- #2 Session #5 was stopped by a usage policy while writing docs (code + tests were already pushed). Session #6 finished docs only.
 - #1 Session #1 had NO reference video (user forgot to attach). Session #2: video now in repo at assets/reference/reference_video.mp4 with analysis REFERENCE_VIDEO.md. Re-check v2 work against it.
 
 ## Environment setup
@@ -74,6 +82,7 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 - User's instruction file saved as AI_AGENT_INSTRUCTIONS.md (token redacted).
 
 ## Session History
+- Session #6: resumed at C.1; verified v4 (syntax OK, 47 tests pass); wrote Bangla v4 docs (Motion direction, Outro, FX tabs) + README; TASK 2 DONE.
 - Session #5: user gave TASK 2 (v4: Thanos dust outro, direction chooser, creative FX). Plan written.
 - Session #1: started NEW TASK; pushed v2 jsx (1e0583c), stopped by usage limit before tests.
 - Session #2: resumed; user attached the reference video; analysed it frame by frame and saved video + REFERENCE_VIDEO.md + frame sheets.
