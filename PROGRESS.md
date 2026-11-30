@@ -1,12 +1,48 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: DONE (TASK 2 = v4 finished in Session #6; TASK 1 = v3 DONE)
-- Current: nothing in progress. Optional ideas for a future TASK 3 are listed under "Backlog".
-- Last action: Session #6 verified v4 code (node --check OK, 47/47 expression tests), wrote v4 docs (Bangla + README), marked plan done.
-- NEXT ACTION: wait for user feedback from testing in After Effects. If a bug is reported, fix in after-effects/KineticText_invideoStyle.jsx and add a test in scripts/test_expressions.js.
+- Overall: IN PROGRESS (TASK 3 = v5, Session #7)
+- Current: TASK 3 → micro-task T3.1 (read v4 jsx structure)
+- Last action: Session #7 wrote TASK 3 plan below.
+- NEXT ACTION: do the first unchecked micro-task in "TASK 3 plan".
 - Project runs?: AE not available on agent computer; check with `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js` + `node scripts/test_expressions.js`
-- Last updated: 2026-11-30 18:30 (Asia/Dhaka) by Session #6
+- Last updated: 2026-11-30 21:10 (Asia/Dhaka) by Session #7
+
+## TASK 3 (Session #7, copied exactly from the user's chat message)
+accha ami chacchi je aro koyekta feature add korte ei script a, jemon text ta jei line a start a asbe oi line ei aktu back kore abar oi line ei aktu samne jabe abar oi line ei back kore abar samne jabe, but present a jeta ache oita position er left right a samne pichone giye halka aktu bounce kore ba, ami chai jei line a character gula asbe jei bhabe curve hoye asbe oibhabe curve hoyei samne pichone giye smooth shake korbe kono bounce na, ei akta new feature add korbe. Ar puro script ta abar jeno default a jei settings thake oi default setting a back korar akta option rakhbe reset to default settings. Erpor arekta feature kaj kore na ei script a, jemon kono setting korlam but window er ctrl+z press korle undo hoy na, so aita fix korbe. Ar thanos er ash effect er surute character gula elomela thake, mone hoy edik odike floating kortese, but ami aita chai na, ar thanos er outro ash effect ta valo kore bujha jay na, mone hoy just opacity ta komlo airokom, so aita fix korbe. Ar text er shadow barano komanor akta option rakhbe, shadow color o jeno change kora jay aitao. Ar fx er jei koyta effects ache oigula besi akta bujha jay na, so aro better kore upgrade korba.
+
+### TASK 3 meaning (English)
+1. PATH-FOLLOW SHAKE (new mode): after arrival, the text moves back and forth ALONG THE SAME
+   CURVED PATH it arrived on (back a bit along the curve -> forward -> back -> forward), a SMOOTH
+   sine-like decaying oscillation, NO bounce / overshoot-spring look. The current v4 shake
+   (left/right recoil + depth punch, feels bouncy) stays as the other option.
+2. RESET TO DEFAULT SETTINGS button: restores every UI control to the built-in defaults
+   (and clears the saved settings).
+3. CTRL+Z UNDO BUG: changing settings in the panel / running the script cannot be undone with
+   Ctrl+Z. Fix: wrap AE changes in app.beginUndoGroup/endUndoGroup correctly (one group per
+   action, always closed in finally) and make sure panel focus does not swallow Ctrl+Z
+   (add an "Undo last build" button as a fallback if ScriptUI keeps focus).
+4. THANOS ASH fixes: (a) at the START of the dust outro letters look scattered / floating
+   randomly -> remove the random wiggle before the snap; letters must stay perfectly still in
+   place until their own disintegration moment. (b) the outro looks like only an opacity fade
+   -> make it clearly read as ash: letters darken to charcoal/ash colour, break into many grains
+   (particle layer / fractal noise dissolve), grains drift with wind + rise, letter erodes edge-in.
+5. TEXT SHADOW controls: drop-shadow on/off, opacity, distance, softness (size), angle,
+   and SHADOW COLOR picker.
+6. FX upgrade: current FX (RGB split, scramble, shine, neon, glitch-out) are too subtle ->
+   make them stronger/more visible with an intensity control each.
+
+### TASK 3 plan (micro-tasks)
+- [ ] T3.1 Read v4 jsx: settings S/defaults, save/load settings, UI tabs, buildBlock, shake expr,
+       dust outro, FX, undo groups. Archive v4 copy to archive/KineticText_invideoStyle_v4.jsx
+- [ ] T3.2 Undo fix (beginUndoGroup/endUndoGroup in try/finally around every AE-modifying action)
+- [ ] T3.3 Reset-to-default button (DEFAULTS object copy, re-apply to UI, clear app.settings)
+- [ ] T3.4 Path-follow smooth shake mode (Motion tab dropdown: Recoil (v4) / Along curve (smooth))
+- [ ] T3.5 Thanos ash rewrite (no pre-snap float; charcoal colour, grain dissolve, wind drift)
+- [ ] T3.6 Text shadow controls (Drop Shadow effect, colour picker)
+- [ ] T3.7 FX upgrade (stronger defaults + intensity sliders)
+- [ ] T3.8 node --check + tests for new expressions; bump label to v5
+- [ ] T3.9 Bangla description + README v5; PROGRESS DONE; final push
 
 ## TASK 2 (Session #5, copied exactly from the user's chat message)
 ami chai text animation er aro advanced ultra creative minded kichu feature add koro jeno, ar akta feature add koro je text gula jeno end time ure jay like thanos snap korar por jemon manush ash er moto ure jay oirokom, abar arekta feature add koro jeno ami decide korte pari je text animation ta kon dik diye asbe, dan dik diye asbe naki bam dik diye asbe naki upor naki niche dik diye. Echara o aro advanced feature add koro digital creative mknded. Ar eigula task sundor kore guchiye details kore new task add koro age repo progress ba jetate save korle porer agent ra bujbe.
@@ -82,6 +118,7 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 - User's instruction file saved as AI_AGENT_INSTRUCTIONS.md (token redacted).
 
 ## Session History
+- Session #7: user gave TASK 3 (v5: path-follow smooth shake, reset defaults, Ctrl+Z undo fix, Thanos ash fix, shadow controls, FX upgrade).
 - Session #6: resumed at C.1; verified v4 (syntax OK, 47 tests pass); wrote Bangla v4 docs (Motion direction, Outro, FX tabs) + README; TASK 2 DONE.
 - Session #5: user gave TASK 2 (v4: Thanos dust outro, direction chooser, creative FX). Plan written.
 - Session #1: started NEW TASK; pushed v2 jsx (1e0583c), stopped by usage limit before tests.

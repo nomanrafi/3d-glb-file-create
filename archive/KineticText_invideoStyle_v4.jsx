@@ -1,0 +1,1310 @@
+/*  =====================================================================
+    Kinetic Text — "invideo Agentic Extend" style
+    After Effects ScriptUI Panel  (AE CC 2018+ recommended)
+
+    INSTALL (dockable panel):
+      Copy this file to:
+        Win: C:\Program Files\Adobe\Adobe After Effects <ver>\Support Files\Scripts\ScriptUI Panels\
+        Mac: /Applications/Adobe After Effects <ver>/Scripts/ScriptUI Panels/
+      Restart AE  ->  Window > KineticText_invideoStyle.jsx
+      (Or just File > Scripts > Run Script File... )
+
+    TEXT SYNTAX (one line = one text layer, blank line = new scene/block):
+      plain line      -> small white text, word-by-word pop
+      *word*          -> big heavy RED text, letter-by-letter, curved + jitter
+      !word!          -> big heavy WHITE text, letter-by-letter, curved
+      _word_          -> big RED OUTLINE text
+      #word#          -> big RED, letters FLY IN one by one (spaced), then the word tightens (like "EXTEND")
+
+    v2 (advanced motion, closer to the reference video):
+      * WHITE ELECTRIC FLASH : every red / outline letter flickers white (like a
+                               lightning / spark glimpse) at the moment it appears,
+                               plus an optional short glow burst.
+      * CURVED SWING-IN      : big words travel in along a curved arc from one side
+                               (rotating around an invisible pivot), easing into place.
+      * FRONT-BACK SETTLE    : on arrival, the word shakes forward/back along the
+                               direction it came from + a depth (toward/away from
+                               camera) punch. NO up-down shake. Damped, so it settles.
+      All of it is expression-driven and tunable in the "Flash" and "Motion" tabs.
+
+    v3 (matched frame-by-frame to assets/reference/reference_video.mp4):
+      * Flash pattern = white(2f) -> red(2f) -> white(1f) -> red, with a white motion-blur STREAK.
+      * White OUTLINE GHOST echo trailing behind the word while it flashes.
+      * Small red / white PIXEL SQUARES glitching around red words on intro.
+      * Settle shake also wobbles rotation a few degrees (still NO up-down).
+      * Small white words type on letter by letter, letters start overlapped and the tracking opens.
+      * #word# per-letter fly-in, slow camera drift incl. rotation, optional white flash
+        transition between scenes, optional "put text under selected layer" (roto subject in front).
+
+    v4 (Session #5 — "ultra creative" update):
+      * THANOS-SNAP DUST OUTRO : at the end of every scene the letters turn to ash, crumble
+                                 (Turbulent Displace + Scatter erosion) and blow away in the
+                                 wind as hundreds of tiny ash flakes (shape-layer particles).
+                                 Wind direction, order (random like the movie), length, strength.
+      * ENTRY DIRECTION        : choose where words come from: Left / Right / Top / Bottom /
+                                 alternate / cycle / random. Per line override with a tag at the
+                                 start of the line:  [L] [R] [T] [B]   e.g.  [T]*ever*
+                                 The curve, the front-back settle shake, the ghost echo and the
+                                 per-letter slide all follow the chosen side.
+      * EXIT STYLE chooser     : None / Fade+shrink / Thanos dust / Digital glitch-out / Fly-out.
+      * DIGITAL FX (FX tab)    : decode/scramble "hacker" letters, RGB split (chromatic aberration)
+                                 burst on arrival + random idle glitches, shine wave sweeping over
+                                 big words, neon-tube flicker on _outline_ words.
+    ===================================================================== */
+
+(function KineticTextPanel(thisObj) {
+
+    var SCRIPT = "Kinetic Text (invideo style) v4";
+    var KEY = "KineticTextInvideo_v1";   // kept so saved settings survive the v3 update
+    var SAMPLE = "Have you\r*ever*\rfilmed\r*something*\rbut...\r\rthis\r*shot*\rwas\r!perfect,!\r\rYou get the\r*same*\r!face,!\r!voice!\rand the same\r*motion.*";
+
+    /* ---------------- helpers ---------------- */
+    function gs(k, d) {
+        try { if (app.settings.haveSetting(KEY, k)) { return app.settings.getSetting(KEY, k); } } catch (e) {}
+        return d;
+    }
+    function ss(k, v) { try { app.settings.saveSetting(KEY, k, String(v)); } catch (e) {} }
+    function trim(s) { return String(s).replace(/^\s+|\s+$/g, ""); }
+    function rnd(a, b) { return a + Math.random() * (b - a); }
+    function num(v, d) { var n = parseFloat(v); return isNaN(n) ? d : n; }
+    function hexToRGB(h) {
+        h = trim(h).replace("#", "");
+        if (h.length === 3) { h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2); }
+        var n = parseInt(h, 16);
+        if (isNaN(n)) { return [0.8, 0, 0]; }
+        return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+    }
+    function charCount(w) { return String(w).replace(/\s/g, "").length; }
+
+    // @@EXPR-BEGIN  (pure functions that build expression strings; unit-tested by scripts/test_expressions.js)
+    function arrStr(a, dp) {
+        var o = [], i;
+        for (i = 0; i < a.length; i++) { o.push(Number(a[i]).toFixed(dp === undefined ? 4 : dp)); }
+        return "[" + o.join(",") + "]";
+    }
+    /* Flicker pattern (percent white per frame), measured on the reference video:
+       white(2f) -> red(2f) -> white(1f) -> red, then (if longer) faint decaying sparks. */
+    function flashPattern(n) {
+        var base = [100, 100, 0, 0, 85], P = [], k;
+        n = Math.max(2, Math.round(n));
+        for (k = 0; k < n; k++) {
+            if (k < base.length) { P.push(base[k]); }
+            else { P.push(k % 2 === 0 ? Math.round(40 * (1 - (k - 5) / Math.max(1, n - 5))) : 0); }
+        }
+        return P;
+    }
+    /* Per-character reveal amount (100 = hidden/offset, 0 = landed) with cubic ease-out over dur seconds. */
+    function revealCharExpr(T, dur) {
+        return "var T=" + arrStr(T) + ";var i=textIndex-1;var a=100;" +
+            "if(i>=0&&i<T.length){var p=clamp((time-T[i])/" + Math.max(0.0001, dur).toFixed(6) + ",0,1);" +
+            "p=1-Math.pow(1-p,3);a=100*(1-p);}a;";
+    }
+    /* Ghost echo opacity: follows the strongest flash on the layer. */
+    function ghostExpr(T, fd, P, amt) {
+        return "var T=" + arrStr(T) + ";var P=" + arrStr(P, 0) + ";var m=0;" +
+            "for(var i=0;i<T.length;i++){var k=Math.floor((time-T[i])/" + fd.toFixed(6) + "+0.001);" +
+            "if(k>=0&&k<P.length&&P[k]>m){m=P[k];}}" +
+            "clamp(m*" + (amt / 100).toFixed(3) + ",0,100);";
+    }
+    /* Pixel square flicker: random on/off for N frames after t0 (stable per frame via seedRandom). */
+    function pixelExpr(t0, fd, N, seed, chance) {
+        return "var f=Math.floor((time-" + t0.toFixed(4) + ")/" + fd.toFixed(6) + "+0.001);" +
+            "seedRandom(" + seed + "+f*17,true);var r=random();" +
+            "(f>=0&&f<" + N + "&&r<" + chance.toFixed(3) + ")?100:0;";
+    }
+    /* Expression Selector amount: white flash for each character at its own appear time T[i]. */
+    function flashSelectorExpr(T, fd, P, amt) {
+        return "var T=" + arrStr(T) + ";var P=" + arrStr(P, 0) + ";var i=textIndex-1;var f=0;" +
+            "if(i>=0&&i<T.length){var k=Math.floor((time-T[i])/" + fd.toFixed(6) + "+0.001);" +
+            "if(k>=0&&k<P.length){f=P[k];if(k>1){f=f*(0.7+0.3*(((i*37)%7)/6));}}}" +
+            "f*" + (amt / 100).toFixed(3) + ";";
+    }
+    /* Glow intensity: strongest flash of any character on this layer right now. */
+    function glowExpr(T, fd, P, intensity) {
+        return "var T=" + arrStr(T) + ";var P=" + arrStr(P, 0) + ";var m=0;" +
+            "for(var i=0;i<T.length;i++){var k=Math.floor((time-T[i])/" + fd.toFixed(6) + "+0.001);" +
+            "if(k>=0&&k<P.length&&P[k]>m){m=P[k];}}" +
+            "m/100*" + intensity.toFixed(3) + ";";
+    }
+    /* Shared motion core. o = {t0,d,A,dir,R,arc,dec,freq}
+       p   : 0..1 eased swing progress (cubic ease-out)
+       a   : current swing angle in degrees (dir*A -> 0)
+       s   : damped oscillation after arrival (starts at 0, first swing = forward) */
+    function motionCore(o) {
+        return "var t0=" + o.t0.toFixed(4) + ",d=" + Math.max(0.0001, o.d).toFixed(4) + ",A=" + o.A.toFixed(3) +
+            ",dir=" + o.dir + ",R=" + o.R.toFixed(2) + ",arc=" + o.arc + ";" +
+            "var p=clamp((time-t0)/d,0,1);p=1-Math.pow(1-p,3);" +
+            "var a=dir*A*(1-p);var r=a*Math.PI/180;" +
+            "var tt=time-t0-d;var s=0;if(tt>0){s=Math.exp(-" + o.dec.toFixed(3) + "*tt)*Math.sin(2*Math.PI*" + o.freq.toFixed(3) + "*tt);}";
+    }
+    /* Position: arc around pivot + forward/back recoil along the arrival direction (x only, no up-down). */
+    /* v4: o.ax = 0 horizontal (from left/right), 1 vertical (from top/bottom). The recoil shake is always
+       along the arrival axis ("samne pichone"), the curve bulge is on the other axis. */
+    function posExpr(o) {
+        var X = o.ax ? 1 : 0, Y = o.ax ? 0 : 1;
+        return motionCore(o) +
+            "var v=[];for(var j=0;j<value.length;j++){v.push(value[j]);}" +
+            "v[" + X + "]+=R*Math.sin(r)-dir*" + o.sh.toFixed(2) + "*s;" +
+            "v[" + Y + "]+=arc*R*(1-Math.cos(r));v;";
+    }
+    /* Rotation follows the arc tangent while swinging. */
+    function rotExpr(o) { return motionCore(o) + "value+arc*a+dir*" + (o.wob || 0).toFixed(3) + "*s;"; }
+    /* Scale: grows from start scale during swing, then depth punch (toward / away from camera). */
+    function scaleExpr(o) {
+        return motionCore(o) +
+            "var k=linear(p,0,1," + (o.s0 / 100).toFixed(3) + ",1)*(1+" + (o.dep / 100).toFixed(3) + "*s);" +
+            "var v=[];for(var j=0;j<value.length;j++){v.push(j<2?value[j]*k:value[j]);}v;";
+    }
+
+    /* ================= v4 builders ================= */
+    function f4(x) { return Number(x).toFixed(4); }
+    /* Unit vector pointing from the final position toward the side the text comes FROM.
+       ax 0 = horizontal, 1 = vertical; dir -1 = left / top, +1 = right / bottom. */
+    function dirVec(ax, dir) { return ax ? [0, dir] : [dir, 0]; }
+    /* Staggered per-character progress 0..100 (Expressible Selector amount) used by dust / ash tint / fly-out.
+       order: 0 = left->right, 1 = right->left, 2 = random (Thanos), 3 = center -> out.
+       Char starts at t0 + f*spread (f in 0..1), takes cd seconds, eased with power pw (ease-in = slow start, then blows away). */
+    function staggerExpr(t0, spread, cd, order, seed, pw) {
+        return "var i=textIndex-1,n=Math.max(1,textTotal);var x=(n>1)?i/(n-1):0;" +
+            "seedRandom(" + seed + "+i*13,true);var rr=random();var o=" + order + ";" +
+            "var f=(o==1)?1-x:((o==2)?rr:((o==3)?Math.abs(x-0.5)*2:x));" +
+            "if(o!=2){f=clamp(f*0.8+rr*0.2,0,1);}" +
+            "var p=clamp((time-(" + f4(t0) + "+f*" + f4(spread) + "))/" + f4(Math.max(0.0001, cd)) + ",0,1);" +
+            "100*Math.pow(p," + (pw || 2) + ");";
+    }
+    /* Digital glitch-out: every char starts at a random time in [t0, t0+spread], blinks randomly for
+       `flick` frames, then stays hidden (100). */
+    function glitchOutExpr(t0, spread, fd, flick, seed) {
+        return "var i=textIndex-1;seedRandom(" + seed + "+i*7,true);var st=" + f4(t0) + "+random()*" + f4(spread) + ";" +
+            "var f=Math.floor((time-st)/" + fd.toFixed(6) + "+0.001);var a=0;" +
+            "if(f>=" + flick + "){a=100;}else if(f>=0){seedRandom(" + seed + "+i*7+f*31+101,true);a=(random()<0.5)?100:0;}a;";
+    }
+    /* Decode / scramble (Source Text): while char c is appearing (T[c] .. T[c]+dur) it shows a random glyph
+       that changes every frame, then resolves to the real letter. Spaces are kept. */
+    var SCRAMBLE_CHARS = "#%&$@*+=<>?/01XZ";
+    function scrambleExpr(T, dur, fd, seed) {
+        return "var T=" + arrStr(T) + ";var s=''+value;var o='';var c=0;var C='" + SCRAMBLE_CHARS + "';" +
+            "var f=Math.floor(time/" + fd.toFixed(6) + "+0.001);" +
+            "for(var j=0;j<s.length;j++){var ch=s.charAt(j);if(ch==' '){o+=ch;continue;}" +
+            "var t=(c<T.length)?T[c]:-1;" +
+            "if(t>=0&&time>=t&&time<t+" + f4(dur) + "){seedRandom(" + seed + "+c*31+f*7,true);" +
+            "o+=C.charAt(Math.floor(random()*C.length));}else{o+=ch;}c++;}o;";
+    }
+    /* RGB split envelope e (0..1): decaying burst after each time in B + random 3-frame idle bursts. */
+    function rgbCore(B, dur, fd, seed, idle) {
+        return "var B=" + arrStr(B) + ";var e=0;for(var q=0;q<B.length;q++){var t=time-B[q];" +
+            "if(t>=0&&t<" + f4(dur) + "){e=Math.max(e,Math.exp(-3*t/" + f4(dur) + "));}}" +
+            "var fr=Math.floor(time/" + fd.toFixed(6) + "+0.001);seedRandom(" + seed + "+Math.floor(fr/3)*11,true);" +
+            "if(random()<" + idle.toFixed(3) + "&&time>B[0]+" + f4(dur) + "){e=Math.max(e,0.6);}" +
+            "seedRandom(" + seed + "+fr*5,true);var jt=random()*2-1;";
+    }
+    /* Anchor shift of a colour copy (sgn -1 / +1): horizontal chromatic aberration, jittered each frame. */
+    function rgbAnchorExpr(B, dur, fd, seed, idle, off, sgn) {
+        return rgbCore(B, dur, fd, seed, idle) +
+            "var v=[];for(var j=0;j<value.length;j++){v.push(value[j]);}" +
+            "v[0]+=" + sgn + "*" + off.toFixed(2) + "*e*(0.7+0.6*Math.abs(jt));v[1]+=" + (off * 0.15).toFixed(2) + "*e*jt;v;";
+    }
+    function rgbOpacityExpr(B, dur, fd, seed, idle) { return rgbCore(B, dur, fd, seed, idle) + "(e>0.02)?100:0;"; }
+    /* Shine wave: a bright band sweeps over the characters (first -> last) starting at ts, lasting dur s.
+       every > 0 repeats the sweep every `every` seconds. w = band width (fraction of the word). */
+    function shineExpr(ts, dur, w, every) {
+        return "var n=Math.max(1,textTotal),x=(n>1)?(textIndex-1)/(n-1):0;var t=time-" + f4(ts) + ";" +
+            (every > 0 ? "if(t>0){t=t%" + f4(every) + ";}" : "") +
+            "var c=linear(t,0," + f4(dur) + ",-0.4,1.4);var d=(x-c)/" + Number(w).toFixed(3) + ";" +
+            "(t<0)?0:100*Math.exp(-d*d);";
+    }
+    /* Neon tube flicker on layer opacity: hard random drop-outs for N frames after t0, then rare buzz dips. */
+    function neonExpr(t0, N, fd, seed, idle) {
+        return "var fr=Math.floor((time-" + f4(t0) + ")/" + fd.toFixed(6) + "+0.001);var v=value;" +
+            "if(fr>=0){seedRandom(" + seed + "+fr*3,true);var r=random();" +
+            "if(fr<" + N + "){v=(r<0.45)?value*0.15:value;}else if(r<" + idle.toFixed(3) + "){v=value*0.35;}}v;";
+    }
+    /* Ash flake (shape group, parent layer space): born at tb at (x,y), drifts with wind (wx,wy px/s, accelerating)
+       plus a growing swirl of amplitude tu px. */
+    function ashPosExpr(tb, x, y, wx, wy, tu, life, seed) {
+        return "var t=Math.max(0,time-" + f4(tb) + ");var u=Math.min(1,t/" + f4(life) + ");seedRandom(" + seed + ",true);" +
+            "var ph=random()*6.2832,fq=0.6+random()*1.6;" +
+            "[" + x.toFixed(2) + "+(" + wx.toFixed(2) + ")*t*(0.4+u)+" + tu.toFixed(2) + "*u*Math.sin(fq*6.2832*t+ph)," +
+            y.toFixed(2) + "+(" + wy.toFixed(2) + ")*t*(0.4+u)+" + tu.toFixed(2) + "*u*Math.cos(fq*5.1*t+ph)];";
+    }
+    function ashOpacityExpr(tb, life, fd) {
+        var a = 2 * fd;
+        return "var t=time-" + f4(tb) + ";(t<0)?0:((t<" + f4(a) + ")?100*t/" + f4(a) + ":100*Math.max(0,1-(t-" + f4(a) + ")/" + f4(life) + "));";
+    }
+    function ashScaleExpr(tb, life) {
+        return "var u=clamp((time-" + f4(tb) + ")/" + f4(life) + ",0,1);var s=100*(1-0.7*u);[s,s];";
+    }
+    function ashRotExpr(tb, spin) { return "value+Math.max(0,time-" + f4(tb) + ")*" + spin.toFixed(1) + ";"; }
+    // @@EXPR-END
+
+    /* ---------------- parse pasted text ---------------- */
+    function parseText(txt) {
+        var raw = String(txt).split(/\r\n|\r|\n/), blocks = [], cur = [], i, s, st, m;
+        for (i = 0; i < raw.length; i++) {
+            s = trim(raw[i]);
+            if (s === "") { if (cur.length) { blocks.push(cur); cur = []; } continue; }
+            var D = null;   // v4: per-line entry side tag  [L] [R] [T]/[U] [B]/[D]
+            if ((m = s.match(/^\[(L|R|T|U|B|D)\]\s*/i))) {
+                var tg = m[1].toUpperCase();
+                D = (tg === "L") ? { ax: 0, dir: -1 } : (tg === "R") ? { ax: 0, dir: 1 } :
+                    (tg === "T" || tg === "U") ? { ax: 1, dir: -1 } : { ax: 1, dir: 1 };
+                s = trim(s.substring(m[0].length));
+            }
+            st = "white";
+            if ((m = s.match(/^\*(.+)\*$/))) { st = "red"; s = m[1]; }
+            else if ((m = s.match(/^!(.+)!$/))) { st = "big"; s = m[1]; }
+            else if ((m = s.match(/^_(.+)_$/))) { st = "outline"; s = m[1]; }
+            else if ((m = s.match(/^#(.+)#$/))) { st = "fly"; s = m[1]; }
+            s = trim(s);
+            if (!s) { continue; }
+            cur.push({ text: s, style: st, words: s.split(/\s+/), times: [], tagD: D });
+        }
+        if (cur.length) { blocks.push(cur); }
+        return blocks;
+    }
+
+    function getMarkerTimes(comp) {
+        var t = [], mp = null, i;
+        try { if (comp.selectedLayers.length > 0) { mp = comp.selectedLayers[0].property("ADBE Marker"); } } catch (e) {}
+        if (!mp || mp.numKeys === 0) { try { mp = comp.markerProperty; } catch (e2) { mp = null; } }
+        if (mp) { for (i = 1; i <= mp.numKeys; i++) { t.push(mp.keyTime(i)); } }
+        return t;
+    }
+
+    /* ---------------- property helpers (re-fetch to avoid invalid refs) ---------------- */
+    function animators(l) { return l.property("ADBE Text Properties").property("ADBE Text Animators"); }
+    function addAnimator(l, name) {
+        animators(l).addProperty("ADBE Text Animator");
+        var idx = animators(l).numProperties;
+        animators(l).property(idx).name = name;
+        return idx;
+    }
+    function A(l, idx) { return animators(l).property(idx); }
+    function addAnimProp(l, idx, match, val) {
+        try {
+            A(l, idx).property("ADBE Text Animator Properties").addProperty(match);
+            A(l, idx).property("ADBE Text Animator Properties").property(match).setValue(val);
+        } catch (e) {}
+    }
+    function addSelector(l, idx, match) {
+        A(l, idx).property("ADBE Text Selectors").addProperty(match);
+        return A(l, idx).property("ADBE Text Selectors").numProperties;
+    }
+    function SEL(l, idx, sIdx) { return A(l, idx).property("ADBE Text Selectors").property(sIdx); }
+    function setAdv(l, idx, sIdx, match, val) {
+        try { SEL(l, idx, sIdx).property("ADBE Text Range Advanced").property(match).setValue(val); } catch (e) {}
+    }
+
+    /* ---------------- text layer creation ---------------- */
+    function makeTextLayer(comp, line, S) {
+        var H = comp.height, l = comp.layers.addText(line.text);
+        var tp = l.property("ADBE Text Properties").property("ADBE Text Document");
+        var td = tp.value, size;
+        try { td.resetCharStyle(); td.resetParagraphStyle(); } catch (e) {}
+        if (line.style === "white") {
+            size = H * S.smallPct / 100;
+            td.font = S.fontWhite; td.tracking = -15;
+            td.applyFill = true; td.fillColor = [1, 1, 1]; td.applyStroke = false;
+        } else if (line.style === "red" || line.style === "fly") {
+            size = H * S.redPct / 100;
+            td.font = S.fontHeavy; td.tracking = -45;
+            td.applyFill = true; td.fillColor = S.red; td.applyStroke = false;
+        } else if (line.style === "big") {
+            size = H * S.bigPct / 100;
+            td.font = S.fontHeavy; td.tracking = -40;
+            td.applyFill = true; td.fillColor = [1, 1, 1]; td.applyStroke = false;
+        } else { // outline
+            size = H * S.redPct / 100;
+            td.font = S.fontHeavy; td.tracking = -40;
+            td.applyFill = false; td.applyStroke = true;
+            td.strokeColor = S.red; td.strokeWidth = Math.max(2, size * 0.035);
+        }
+        td.fontSize = Math.round(size);
+        try { td.justification = ParagraphJustification.CENTER_JUSTIFY; } catch (e2) {}
+        tp.setValue(td);
+        l.name = "KT " + (line.style === "white" ? "" : "[" + line.style + "] ") + line.text;
+        line.size = size;
+        return l;
+    }
+
+    /* char appear times: word i starts at line.times[i], its letters every fpc frames (clipped before next word) */
+    function charTimesFor(line, fpc, fd) {
+        var out = [], i, j;
+        for (i = 0; i < line.words.length; i++) {
+            var n = Math.max(1, charCount(line.words[i])), t0 = line.times[i], step = fpc * fd;
+            if (i + 1 < line.words.length && n > 1 && t0 + step * n > line.times[i + 1] - fd * 0.5) {
+                step = Math.max(fd * 0.25, (line.times[i + 1] - fd * 0.5 - t0) / n);
+            }
+            for (j = 0; j < n; j++) { out.push(t0 + step * j); }
+        }
+        return out;
+    }
+    function addExprSel(l, ai, expr) {
+        var si = addSelector(l, ai, "ADBE Text Expressible Selector");
+        try { SEL(l, ai, si).property("ADBE Text Range Type2").setValue(2); } catch (e) {}   // chars excl. spaces
+        try { SEL(l, ai, si).property("ADBE Text Expressible Amount").expression = expr; } catch (e1) {}
+        return si;
+    }
+    /* v3 reveal for "fly" (#word#) and small white type-on: smooth per-letter, expression driven */
+    function addRevealV3(l, line, S, fd) {
+        var T, ai;
+        if (line.style === "fly") {
+            T = charTimesFor(line, S.flyFrames, fd);
+            ai = addAnimator(l, "Reveal (fly)");
+            addAnimProp(l, ai, "ADBE Text Opacity", 0);
+            addAnimProp(l, ai, "ADBE Text Scale 3D", [260, 260, 100]);
+            addAnimProp(l, ai, "ADBE Text Position 3D", S.letterDir && line.D ? letterOffset(line.D, line.size, 0.9) : [line.size * 0.5, -line.size * 0.45, 0]);
+            addAnimProp(l, ai, "ADBE Text Rotation", rnd(-35, 35));
+            addAnimProp(l, ai, "ADBE Text Blur", [line.size * 0.15, line.size * 0.05]);
+            addExprSel(l, ai, revealCharExpr(T, S.flyFrames * 2 * fd));
+            // letters land spaced, then the word tightens
+            var ti = addAnimator(l, "Tighten");
+            addAnimProp(l, ti, "ADBE Text Tracking Amount", S.flySpread);
+            try {
+                var tr = A(l, ti).property("ADBE Text Animator Properties").property("ADBE Text Tracking Amount");
+                var tLast = T[T.length - 1] + S.flyFrames * 2 * fd;
+                tr.setValueAtTime(tLast, S.flySpread);
+                tr.setValueAtTime(tLast + S.tightFrames * fd, 0);
+                tr.setTemporalEaseAtKey(1, [new KeyframeEase(0, 33)], [new KeyframeEase(0, 33)]);
+                tr.setTemporalEaseAtKey(2, [new KeyframeEase(0, 80)], [new KeyframeEase(0, 80)]);
+            } catch (e) {}
+        } else {   // small white, letter by letter
+            T = charTimesFor(line, S.charFrames, fd);
+            ai = addAnimator(l, "Reveal (type)");
+            addAnimProp(l, ai, "ADBE Text Opacity", 0);
+            addAnimProp(l, ai, "ADBE Text Scale 3D", [75, 75, 100]);
+            addAnimProp(l, ai, "ADBE Text Position 3D", [0, line.size * 0.25, 0]);
+            addAnimProp(l, ai, "ADBE Text Blur", [4, 4]);
+            addExprSel(l, ai, revealCharExpr(T, S.popFrames * fd));
+            if (S.trackAmt) {   // letters start overlapped ("andhe") and open to normal spacing
+                var oi = addAnimator(l, "Track Open");
+                addAnimProp(l, oi, "ADBE Text Tracking Amount", -Math.abs(S.trackAmt));
+                addExprSel(l, oi, revealCharExpr(T, S.trackFrames * fd));
+            }
+        }
+        return T;
+    }
+
+    /* Reveal: word-pop (white) or typewriter letter-pop (emphasis) */
+    function addReveal(l, line, S, fd) {
+        if (line.style === "fly" || (line.style === "white" && S.smallType)) { return addRevealV3(l, line, S, fd); }
+        var isWhite = line.style === "white";
+        var ai = addAnimator(l, "Reveal");
+        addAnimProp(l, ai, "ADBE Text Opacity", 0);
+        if (isWhite) {
+            addAnimProp(l, ai, "ADBE Text Scale 3D", [70, 70, 100]);
+            addAnimProp(l, ai, "ADBE Text Position 3D", [0, line.size * 0.35, 0]);
+            addAnimProp(l, ai, "ADBE Text Blur", [6, 6]);
+        } else {
+            addAnimProp(l, ai, "ADBE Text Scale 3D", [45, 45, 100]);
+            addAnimProp(l, ai, "ADBE Text Position 3D", S.letterDir && line.D ? letterOffset(line.D, line.size, 0.45) : [0, line.size * 0.18, 0]);
+            addAnimProp(l, ai, "ADBE Text Rotation", rnd(-12, 12));
+        }
+        var si = addSelector(l, ai, "ADBE Text Selector");
+        setAdv(l, ai, si, "ADBE Text Range Type2", isWhite ? 3 : 2); // 3 = Words, 2 = Characters excl. spaces
+        setAdv(l, ai, si, "ADBE Text Range Shape", 1);                // Square
+
+        // build keyframes
+        var units = [], total = 0, i;
+        for (i = 0; i < line.words.length; i++) {
+            var u = isWhite ? 1 : Math.max(1, charCount(line.words[i]));
+            units.push(u); total += u;
+        }
+        var startP = SEL(l, ai, si).property("ADBE Text Percent Start");
+        var cum = 0, charTimes = [], j;
+        for (i = 0; i < line.words.length; i++) {
+            var t0 = line.times[i];
+            var dur = isWhite ? S.popFrames * fd : units[i] * S.charFrames * fd;
+            var t1 = t0 + Math.max(fd, dur);
+            if (i + 1 < line.words.length && t1 > line.times[i + 1] - fd * 0.5) {
+                t1 = Math.max(t0 + fd * 0.5, line.times[i + 1] - fd * 0.5);
+            }
+            startP.setValueAtTime(t0, cum / total * 100);
+            cum += units[i];
+            startP.setValueAtTime(t1, cum / total * 100);
+            if (!isWhite) {   // moment each character starts to appear (for the white flash)
+                for (j = 0; j < units[i]; j++) { charTimes.push(t0 + (t1 - t0) * j / units[i]); }
+            }
+        }
+        // easing
+        try {
+            for (i = 1; i <= startP.numKeys; i++) {
+                if (isWhite) {
+                    startP.setTemporalEaseAtKey(i, [new KeyframeEase(0, 70)], [new KeyframeEase(0, 70)]);
+                } else {
+                    startP.setInterpolationTypeAtKey(i, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
+                }
+            }
+        } catch (e) {}
+        return charTimes;
+    }
+
+    /* v2: WHITE ELECTRIC FLASH — each letter flickers white as it appears (+ optional glow burst) */
+    function addFlash(l, line, S, charTimes, fd) {
+        if (!charTimes || !charTimes.length) { return; }
+        var P = flashPattern(S.flashFrames);
+        var ai = addAnimator(l, "White Flash");
+        addAnimProp(l, ai, "ADBE Text Fill Color", [1, 1, 1]);
+        if (line.style === "outline") { addAnimProp(l, ai, "ADBE Text Stroke Color", [1, 1, 1]); }
+        addAnimProp(l, ai, "ADBE Text Scale 3D", [100 + S.flashScale, 100 + S.flashScale, 100]);
+        if (S.streak > 0) {   // white motion-blur streak while white (reference: smeared over-exposed letters)
+            addAnimProp(l, ai, "ADBE Text Blur", [line.size * S.streak / 100, line.size * S.streak / 400]);
+        }
+        var si = addSelector(l, ai, "ADBE Text Expressible Selector");
+        try { SEL(l, ai, si).property("ADBE Text Range Type2").setValue(2); } catch (e) {}   // chars excl. spaces
+        try { SEL(l, ai, si).property("ADBE Text Expressible Amount").expression =
+            flashSelectorExpr(charTimes, fd, P, S.flashAmt); } catch (e1) {}
+
+        if (!S.flashGlow) { return; }
+        try {
+            l.property("ADBE Effect Parade").addProperty("ADBE Glo2");
+            var fx = l.property("ADBE Effect Parade").property(l.property("ADBE Effect Parade").numProperties);
+            fx.name = "KT Flash Glow";
+            try { fx.property("ADBE Glo2-0002").setValue(85); } catch (e2) {}                 // threshold: only white glows
+            try { fx.property("ADBE Glo2-0003").setValue(Math.max(10, line.size * 0.3)); } catch (e3) {} // radius
+            try { fx.property("ADBE Glo2-0004").expression = glowExpr(charTimes, fd, P, S.glowAmt); } catch (e4) {}
+        } catch (e5) {}
+    }
+
+    /* v2: CURVED SWING-IN + FRONT-BACK SETTLE SHAKE (layer transform expressions) */
+    function addMotion(l, line, S, fd) {
+        var D = line.D || { ax: 0, dir: -1 }, dir = D.dir;   // v4: side chosen by pickDir() or a [L]/[R]/[T]/[B] tag
+        var arc = S.arcDir === 1 ? -1 : (S.arcDir === 2 ? (Math.random() < 0.5 ? -1 : 1) : 1);
+        var o = {
+            t0: line.times[0], d: S.swingFrames * fd,
+            A: S.swing ? S.swingAngle : 0, dir: dir, R: l.containingComp.height * S.swingRadius / 100, arc: arc,
+            dec: S.shakeDecay, freq: S.shakeFreq,
+            sh: S.shake ? line.size * S.shakePush / 100 : 0,
+            dep: S.shake ? S.shakeDepth : 0,
+            wob: S.shake ? S.shakeRot : 0,
+            s0: S.swing ? S.swingScale : 100,
+            ax: D.ax
+        };
+        var tg = l.property("ADBE Transform Group");
+        try { tg.property("ADBE Position").expression = posExpr(o); } catch (e) {}
+        try { tg.property("ADBE Rotate Z").expression = rotExpr(o); } catch (e1) {}
+        try { tg.property("ADBE Scale").expression = scaleExpr(o); } catch (e2) {}
+        return dir;
+    }
+
+    /* v3: white OUTLINE ghost echo that trails behind the word while it flashes (call after layout+parenting) */
+    function addGhost(l, line, S, charTimes, fd, dir, ax) {
+        try {
+            var g = l.duplicate();
+            g.name = l.name + " (ghost)";
+            g.moveAfter(l);
+            var tp = g.property("ADBE Text Properties").property("ADBE Text Document"), td = tp.value;
+            td.applyFill = false; td.applyStroke = true; td.strokeColor = [1, 1, 1];
+            td.strokeWidth = Math.max(2, line.size * 0.03);
+            tp.setValue(td);
+            var tg = g.property("ADBE Transform Group"), off = line.size * S.ghostOff / 100;
+            tg.property("ADBE Opacity").expression = ghostExpr(charTimes, fd, flashPattern(S.flashFrames), S.ghostAmt);
+            // content shift = (dir*off, 0.4*off): behind the arrival side, slightly below (anchor moves the other way)
+            tg.property("ADBE Anchor Point").expression = ax ?
+                "value+[" + (-0.4 * off).toFixed(2) + "," + (-dir * off).toFixed(2) + "];" :
+                "value+[" + (-dir * off).toFixed(2) + "," + (-0.4 * off).toFixed(2) + "];";
+            return g;
+        } catch (e) { return null; }
+    }
+
+    /* v3: small red / white pixel squares glitching around a red word on intro (shape layer parented to the text) */
+    function addPixels(comp, l, line, S, fd, t0) {
+        try {
+            var r = l.sourceRectAtTime(t0 + 12 * fd, false), sl = comp.layers.addShape(), n = Math.round(S.pixCount), k;
+            sl.name = "KT Pixels " + line.text;
+            sl.inPoint = l.inPoint; sl.outPoint = Math.min(l.outPoint, t0 + (S.pixFrames + 1) * fd);
+            var root = function () { return sl.property("ADBE Root Vectors Group"); };
+            for (k = 0; k < n; k++) {
+                root().addProperty("ADBE Vector Group");
+                var gi = root().numProperties;
+                var G = function () { return root().property(gi).property("ADBE Vectors Group"); };
+                var sz = Math.max(2, Math.round(line.size * rnd(0.02, 0.07)));
+                var x = r.left + rnd(-0.1, 1.1) * r.width, y = r.top + rnd(-0.25, 1.25) * r.height;
+                G().addProperty("ADBE Vector Shape - Rect");
+                G().property(1).property("ADBE Vector Rect Size").setValue([sz, sz]);
+                G().property(1).property("ADBE Vector Rect Position").setValue([x, y]);
+                G().addProperty("ADBE Vector Graphic - Fill");
+                G().property(2).property("ADBE Vector Fill Color").setValue(Math.random() < 0.7 ? S.red : [1, 1, 1]);
+                root().property(gi).property("ADBE Vector Transform Group").property("ADBE Vector Group Opacity").expression =
+                    pixelExpr(t0, fd, Math.round(S.pixFrames), Math.floor(rnd(1, 99999)), 0.55);
+            }
+            sl.parent = l;
+            sl.property("ADBE Transform Group").property("ADBE Anchor Point").setValue([0, 0]);
+            sl.property("ADBE Transform Group").property("ADBE Position").setValue([0, 0]);
+            sl.moveBefore(l);
+            return sl;
+        } catch (e) { return null; }
+    }
+
+    /* v3: white flash transition (light burst) at a scene change */
+    function addFlashTransition(comp, t, fd) {
+        try {
+            var dur = 9 * fd, sl = comp.layers.addSolid([1, 1, 1], "KT White Flash", comp.width, comp.height, comp.pixelAspect, dur);
+            sl.startTime = t - 3 * fd; sl.inPoint = t - 3 * fd; sl.outPoint = t + 6 * fd;
+            var op = sl.property("ADBE Transform Group").property("ADBE Opacity");
+            op.setValuesAtTimes([t - 3 * fd, t - fd, t + fd, t + 6 * fd], [0, 100, 95, 0]);
+            sl.moveToBeginning();
+        } catch (e) {}
+    }
+
+    /* Curved baseline: per-character rotation (linear) + lift (parabola) */
+    function addArc(l, line, S) {
+        var n = charCount(line.text);
+        if (n < 3) { return; }
+        var sign = (Math.random() < 0.72) ? 1 : -1;   // mostly arches, sometimes smiles
+        var k = Math.min(1, n / 8) * S.arcAmt / 100;
+        var rot = sign * rnd(10, 16) * k;
+        var lift = sign * line.size * rnd(0.18, 0.28) * k;
+        var expRot = "n=textTotal; k=(n>1)?((textIndex-1)/(n-1))*2-1:0; k*100;";
+        var expLift = "n=textTotal; k=(n>1)?((textIndex-1)/(n-1))*2-1:0; (1-k*k)*100;";
+
+        var a1 = addAnimator(l, "Arc Rotate");
+        addAnimProp(l, a1, "ADBE Text Rotation", rot);
+        var s1 = addSelector(l, a1, "ADBE Text Expressible Selector");
+        try { SEL(l, a1, s1).property("ADBE Text Range Type2").setValue(2); } catch (e) {}
+        try { SEL(l, a1, s1).property("ADBE Text Expressible Amount").expression = expRot; } catch (e1) {}
+
+        var a2 = addAnimator(l, "Arc Lift");
+        addAnimProp(l, a2, "ADBE Text Position 3D", [0, -lift, 0]);
+        var s2 = addSelector(l, a2, "ADBE Text Expressible Selector");
+        try { SEL(l, a2, s2).property("ADBE Text Range Type2").setValue(2); } catch (e2) {}
+        try { SEL(l, a2, s2).property("ADBE Text Expressible Amount").expression = expLift; } catch (e3) {}
+    }
+
+    /* Static random per-letter offset/rotation (the "bouncy" letter look) */
+    function addJitter(l, line, S) {
+        var ai = addAnimator(l, "Jitter");
+        addAnimProp(l, ai, "ADBE Text Position 3D", [0, line.size * 0.09 * S.jitAmt / 100, 0]);
+        addAnimProp(l, ai, "ADBE Text Rotation", 7 * S.jitAmt / 100);
+        var si = addSelector(l, ai, "ADBE Text Wiggly Selector");
+        var sel = function () { return SEL(l, ai, si); };
+        try { sel().property("ADBE Text Range Type2").setValue(2); } catch (e) {}
+        try { sel().property("ADBE Text Temporal Freq").setValue(0); } catch (e1) {}      // wiggles/sec = 0 -> frozen
+        try { sel().property("ADBE Text Character Correlation").setValue(0); } catch (e2) {}
+        try { sel().property("ADBE Text Wiggly Random Seed").setValue(Math.floor(rnd(1, 9999))); } catch (e3) {}
+    }
+
+    /* Optional exit: letters vanish left -> right at block end */
+    function addExit(l, line, S, tEnd, fd) {
+        var ai = addAnimator(l, "Exit");
+        addAnimProp(l, ai, "ADBE Text Opacity", 0);
+        addAnimProp(l, ai, "ADBE Text Scale 3D", [60, 60, 100]);
+        addAnimProp(l, ai, "ADBE Text Blur", [10, 10]);
+        var si = addSelector(l, ai, "ADBE Text Selector");
+        setAdv(l, ai, si, "ADBE Text Range Type2", 2);
+        setAdv(l, ai, si, "ADBE Text Range Shape", 1);
+        var endP = SEL(l, ai, si).property("ADBE Text Percent End");
+        endP.setValueAtTime(tEnd - S.exitFrames * fd, 0);
+        endP.setValueAtTime(tEnd, 100);
+    }
+
+    /* Pixel / mosaic glitch on entrance (like "EXTEND", "1000") */
+    function addGlitch(l, t, fd) {
+        try {
+            var fxp = l.property("ADBE Effect Parade");
+            fxp.addProperty("ADBE Mosaic");
+            var fx = l.property("ADBE Effect Parade").property(l.property("ADBE Effect Parade").numProperties);
+            fx.name = "KT Pixel Glitch";
+            fx.property(1).setValuesAtTimes([t, t + 2 * fd, t + 4 * fd], [5, 12, 30]);
+            fx.property(2).setValuesAtTimes([t, t + 2 * fd, t + 4 * fd], [3, 6, 14]);
+            try { fx.property(3).setValue(1); } catch (e0) {}
+            var op = l.property("ADBE Effect Parade").property(fx.propertyIndex)
+                      .property("ADBE Effect Built In Params").property("ADBE Effect Mask Opacity");
+            op.setValueAtTime(t, 100);
+            op.setValueAtTime(t + 5 * fd, 100);
+            op.setValueAtTime(t + 6 * fd, 0);
+            for (var i = 1; i <= op.numKeys; i++) {
+                op.setInterpolationTypeAtKey(i, KeyframeInterpolationType.HOLD, KeyframeInterpolationType.HOLD);
+            }
+        } catch (e) {}
+    }
+
+    function addShadow(l) {
+        try {
+            l.property("ADBE Effect Parade").addProperty("ADBE Drop Shadow");
+            var fx = l.property("ADBE Effect Parade").property(l.property("ADBE Effect Parade").numProperties);
+            fx.property("ADBE Drop Shadow-0002").setValue(35 * 2.55); // opacity (0-255 scale)
+            fx.property("ADBE Drop Shadow-0004").setValue(3);         // distance
+            fx.property("ADBE Drop Shadow-0005").setValue(18);        // softness
+        } catch (e) {}
+    }
+
+
+    /* ================= v4: direction ================= */
+    /* Pick the entry side for the next moving line from the "Comes from" dropdown. */
+    function pickDir(S) {
+        var c = S.swingCount++, r = Math.random();
+        var four = [{ ax: 0, dir: -1 }, { ax: 1, dir: -1 }, { ax: 0, dir: 1 }, { ax: 1, dir: 1 }];  // L, T, R, B
+        switch (S.swingDir) {
+            case 1: return { ax: 0, dir: -1 };                      // Left
+            case 2: return { ax: 0, dir: 1 };                       // Right
+            case 3: return { ax: 0, dir: r < 0.5 ? -1 : 1 };        // Random L/R
+            case 4: return { ax: 1, dir: -1 };                      // Top
+            case 5: return { ax: 1, dir: 1 };                       // Bottom
+            case 6: return { ax: 1, dir: c % 2 === 0 ? -1 : 1 };    // Alternate T/B
+            case 7: return four[c % 4];                             // Cycle L-T-R-B
+            case 8: return four[Math.floor(r * 4) % 4];             // Random any side
+            default: return { ax: 0, dir: c % 2 === 0 ? -1 : 1 };   // Alternate L/R
+        }
+    }
+    /* Per-letter start offset on the entry side (k = distance in text sizes) with a little sideways scatter. */
+    function letterOffset(D, size, k) {
+        var v = dirVec(D.ax, D.dir), side = rnd(-0.15, 0.15) * size;
+        return [v[0] * size * k + (D.ax ? side : 0), v[1] * size * k + (D.ax ? 0 : side), 0];
+    }
+
+    /* ================= v4: effect helpers ================= */
+    function addFx(l, match, name) {
+        l.property("ADBE Effect Parade").addProperty(match);
+        var fx = l.property("ADBE Effect Parade").property(l.property("ADBE Effect Parade").numProperties);
+        if (name) { fx.name = name; }
+        return fx;
+    }
+    /* set a value or expression on the first effect param that exists (match names first, then English names) */
+    function fxSet(fx, keys, val, isExpr) {
+        for (var i = 0; i < keys.length; i++) {
+            try {
+                var pr = fx.property(keys[i]);
+                if (pr) { if (isExpr) { pr.expression = val; } else { pr.setValue(val); } return true; }
+            } catch (e) {}
+        }
+        return false;
+    }
+    function windVec(S, D) {
+        var w = S.windDir, V = [[0.85, -0.53], [1, 0], [-1, 0], [0, -1], [-0.85, -0.53], [0.85, 0.53]];
+        if (w === 6) { var m = dirVec(D.ax, D.dir); return [-m[0] * 0.9 + (D.ax ? 0.3 : 0), -m[1] * 0.9 - (D.ax ? 0 : 0.35)]; }
+        if (w === 7) { var a = rnd(0, 2 * Math.PI); return [Math.cos(a), Math.sin(a) * 0.8 - 0.2]; }
+        return V[w] || V[0];
+    }
+    function dustOrder(S, wind) {
+        if (S.dustOrder === 1) { return 0; }
+        if (S.dustOrder === 2) { return 1; }
+        if (S.dustOrder === 3) { return 3; }
+        if (S.dustOrder === 4) { return wind[0] >= 0 ? 0 : 1; }   // upwind side first
+        return 2;                                                // random (Thanos)
+    }
+
+    /* ================= v4: THANOS-SNAP DUST OUTRO (text animators + erosion) ================= */
+    function addDust(l, line, S, t0, od, fd, wind) {
+        var seed = Math.floor(rnd(1, 99999)), order = dustOrder(S, wind), z = line.size;
+        var spread = od * 0.55, cd = od * 0.45, dist = z * (1.2 + 2.5 * S.windAmt / 100);
+        // 1) letters lose their colour and turn into grey ash just before they crumble
+        var ti = addAnimator(l, "Dust Ash Tint");
+        addAnimProp(l, ti, "ADBE Text Fill Color", S.ashColor);
+        if (line.style === "outline") { addAnimProp(l, ti, "ADBE Text Stroke Color", S.ashColor); }
+        addExprSel(l, ti, staggerExpr(t0 - od * 0.15, spread, od * 0.22, order, seed, 1));
+        // 2) each letter blows away in the wind: drift, spin, blur, shrink, fade
+        var di = addAnimator(l, "Dust Drift");
+        addAnimProp(l, di, "ADBE Text Position 3D", [wind[0] * dist, wind[1] * dist, 0]);
+        addAnimProp(l, di, "ADBE Text Rotation", rnd(-60, 60));
+        addAnimProp(l, di, "ADBE Text Blur", [z * 0.3, z * 0.3]);
+        addAnimProp(l, di, "ADBE Text Scale 3D", [70, 70, 100]);
+        addAnimProp(l, di, "ADBE Text Opacity", 0);
+        addExprSel(l, di, staggerExpr(t0, spread, cd, order, seed, 2));
+        // 3) random per-letter swirl (wiggly selector intersected with the same stagger)
+        var wi = addAnimator(l, "Dust Swirl");
+        addAnimProp(l, wi, "ADBE Text Position 3D", [-wind[1] * z * 0.6, wind[0] * z * 0.6, 0]);
+        addAnimProp(l, wi, "ADBE Text Rotation", 45);
+        addExprSel(l, wi, staggerExpr(t0, spread, cd, order, seed, 1.5));
+        try {
+            var wsi = addSelector(l, wi, "ADBE Text Wiggly Selector");
+            var ws = SEL(l, wi, wsi);
+            try { ws.property("ADBE Text Range Type2").setValue(2); } catch (e0) {}
+            try { ws.property("ADBE Text Temporal Freq").setValue(2.5); } catch (e1) {}
+            try { ws.property("ADBE Text Character Correlation").setValue(0); } catch (e2) {}
+            try { ws.property("ADBE Text Wiggly Random Seed").setValue(seed % 9999); } catch (e3) {}
+        } catch (e4) {}
+        // 4) the glyph edges erode and turn to grain (whole layer, ramps up during the outro)
+        if (S.erode) {
+            var ramp = function (amt) {
+                return "var p=clamp((time-" + t0.toFixed(4) + ")/" + od.toFixed(4) + ",0,1);p*p*" + amt.toFixed(2) + ";";
+            };
+            try {
+                var td = addFx(l, "ADBE Turbulent Displace", "KT Dust Erode");
+                fxSet(td, ["ADBE Turbulent Displace-0002", "Amount"], ramp(60 * S.erodeAmt / 100), true);
+                fxSet(td, ["ADBE Turbulent Displace-0003", "Size"], Math.max(4, z * 0.06));
+                fxSet(td, ["ADBE Turbulent Displace-0005", "Complexity"], 3);
+                fxSet(td, ["ADBE Turbulent Displace-0006", "Evolution"], "time*180", true);
+            } catch (e5) {}
+            try {
+                var sc = addFx(l, "ADBE Scatter", "KT Dust Grain");
+                fxSet(sc, ["ADBE Scatter-0001", "Scatter Amount"], ramp(Math.min(1000, z * 1.5 * S.erodeAmt / 100)), true);
+            } catch (e6) {}
+        }
+        return { order: order, spread: spread, cd: cd };
+    }
+
+    /* v4: ash flakes (shape layer parented to the text): hundreds of small grey/coloured flakes born where
+       the letters crumble, then carried away by the wind with a swirl. Call after layout. */
+    function addAshParticles(comp, l, line, S, t0, od, fd, wind, di) {
+        try {
+            var r = l.sourceRectAtTime(Math.max(l.inPoint, t0 - fd), false), n = Math.round(S.dustCount), k;
+            if (n < 1 || r.width <= 0) { return null; }
+            var life = Math.max(4 * fd, S.dustLife * fd), z = line.size;
+            var dist = comp.width * S.windAmt / 100, sp = dist / (life * 1.4);
+            var sl = comp.layers.addShape();
+            sl.name = "KT Ash " + line.text;
+            sl.inPoint = Math.max(l.inPoint, t0 - fd);
+            sl.outPoint = t0 + od + life + 2 * fd;
+            var col = line.style === "big" ? [1, 1, 1] : S.red;
+            var pal = [S.ashColor, [S.ashColor[0] * 0.6, S.ashColor[1] * 0.6, S.ashColor[2] * 0.6],
+                       [Math.min(1, S.ashColor[0] * 1.35), Math.min(1, S.ashColor[1] * 1.35), Math.min(1, S.ashColor[2] * 1.35)]];
+            var root = function () { return sl.property("ADBE Root Vectors Group"); };
+            for (k = 0; k < n; k++) {
+                root().addProperty("ADBE Vector Group");
+                var gi = root().numProperties;
+                var G = function () { return root().property(gi).property("ADBE Vectors Group"); };
+                var u = Math.random(), x = r.left + u * r.width;
+                var y = r.top + (0.15 + 0.7 * Math.random()) * r.height;
+                var f = di.order === 1 ? 1 - u : (di.order === 2 ? Math.random() : (di.order === 3 ? Math.abs(u - 0.5) * 2 : u));
+                var tb = t0 + f * di.spread + rnd(0, di.cd * 0.7);
+                var w = Math.max(1, z * rnd(0.008, 0.03));
+                G().addProperty("ADBE Vector Shape - Rect");
+                G().property(1).property("ADBE Vector Rect Size").setValue([w, w * rnd(0.4, 1)]);
+                G().addProperty("ADBE Vector Graphic - Fill");
+                G().property(2).property("ADBE Vector Fill Color").setValue(Math.random() < 0.28 ? col : pal[k % 3]);
+                var T = function () { return root().property(gi).property("ADBE Vector Transform Group"); };
+                var lf = life * rnd(0.6, 1.3), turb = S.dustTurb * rnd(0.4, 1.2);
+                T().property("ADBE Vector Position").expression =
+                    ashPosExpr(tb, x, y, wind[0] * sp * rnd(0.6, 1.4), wind[1] * sp * rnd(0.6, 1.4) - z * rnd(0, 0.6), turb, lf, Math.floor(rnd(1, 99999)));
+                T().property("ADBE Vector Group Opacity").expression = ashOpacityExpr(tb, lf, fd);
+                T().property("ADBE Vector Scale").expression = ashScaleExpr(tb, lf);
+                T().property("ADBE Vector Rotation").expression = ashRotExpr(tb, rnd(-540, 540));
+            }
+            sl.parent = l;
+            sl.property("ADBE Transform Group").property("ADBE Anchor Point").setValue([0, 0]);
+            sl.property("ADBE Transform Group").property("ADBE Position").setValue([0, 0]);
+            sl.moveBefore(l);
+            return sl;
+        } catch (e) { return null; }
+    }
+
+    /* v4: Digital glitch-out exit: letters blink out in random order with a sideways jump + white tint */
+    function addGlitchOut(l, line, S, t0, od, fd) {
+        var seed = Math.floor(rnd(1, 99999));
+        var ai = addAnimator(l, "Glitch Out");
+        addAnimProp(l, ai, "ADBE Text Opacity", 0);
+        addAnimProp(l, ai, "ADBE Text Scale 3D", [100, 20, 100]);
+        addAnimProp(l, ai, "ADBE Text Position 3D", [line.size * 0.2 * (Math.random() < 0.5 ? -1 : 1), 0, 0]);
+        addExprSel(l, ai, glitchOutExpr(t0, od * 0.6, fd, 4, seed));
+        var wi = addAnimator(l, "Glitch Out Tint");
+        addAnimProp(l, wi, "ADBE Text Fill Color", [1, 1, 1]);
+        addExprSel(l, wi, glitchOutExpr(t0 - 2 * fd, od * 0.6, fd, 4, seed));
+    }
+    /* v4: Fly-out exit: letters accelerate away, continuing the direction they came in */
+    function addFlyOut(l, line, S, t0, od, fd) {
+        var D = line.D || { ax: 0, dir: -1 }, v = dirVec(D.ax, D.dir), far = l.containingComp.width * 0.7;
+        var order = D.ax ? 3 : (D.dir < 0 ? 1 : 0);   // the letter nearest the exit side leaves first
+        var ai = addAnimator(l, "Fly Out");
+        addAnimProp(l, ai, "ADBE Text Position 3D", [-v[0] * far, -v[1] * far, 0]);
+        addAnimProp(l, ai, "ADBE Text Blur", D.ax ? [line.size * 0.05, line.size * 0.5] : [line.size * 0.5, line.size * 0.05]);
+        addAnimProp(l, ai, "ADBE Text Rotation", rnd(-30, 30));
+        addAnimProp(l, ai, "ADBE Text Opacity", 0);
+        addExprSel(l, ai, staggerExpr(t0, od * 0.4, od * 0.6, order, Math.floor(rnd(1, 99999)), 3));
+    }
+
+    /* ================= v4: digital creative FX ================= */
+    function addScramble(l, charTimes, S, fd) {
+        try {
+            l.property("ADBE Text Properties").property("ADBE Text Document").expression =
+                scrambleExpr(charTimes, S.scrFrames * fd, fd, Math.floor(rnd(1, 99999)));
+        } catch (e) {}
+    }
+    function addShine(l, line, S, ts) {
+        var ai = addAnimator(l, "Shine Wave");
+        var c = line.style === "big" ? [1, 0.93, 0.78] : [1, 0.62, 0.55];
+        addAnimProp(l, ai, "ADBE Text Fill Color", c);
+        if (line.style === "outline") { addAnimProp(l, ai, "ADBE Text Stroke Color", [1, 0.85, 0.85]); }
+        addAnimProp(l, ai, "ADBE Text Scale 3D", [110, 110, 100]);
+        addAnimProp(l, ai, "ADBE Text Position 3D", [0, -line.size * 0.05, 0]);
+        addExprSel(l, ai, shineExpr(ts, S.shineDur, 0.18, S.shineEvery));
+    }
+    function addNeon(l, line, S, fd) {
+        try {
+            l.property("ADBE Transform Group").property("ADBE Opacity").expression =
+                neonExpr(line.times[0], Math.round(S.neonFrames), fd, Math.floor(rnd(1, 99999)), 0.03);
+            var g = addFx(l, "ADBE Glo2", "KT Neon Glow");
+            fxSet(g, ["ADBE Glo2-0002"], 20);
+            fxSet(g, ["ADBE Glo2-0003"], Math.max(8, line.size * 0.25));
+            fxSet(g, ["ADBE Glo2-0004"], 1.5);
+        } catch (e) {}
+    }
+    /* RGB split: two coloured copies (red / cyan, blend ADD) under the word that jump apart on bursts. */
+    function addRGB(l, line, S, B, fd) {
+        var out = [], cols = [[1, 0, 0.1], [0, 0.85, 1]], sg = [-1, 1], k, seed = Math.floor(rnd(1, 99999));
+        for (k = 0; k < 2; k++) {
+            try {
+                var c = l.duplicate();
+                c.name = l.name + (k ? " (rgb cyan)" : " (rgb red)");
+                c.moveAfter(l);
+                var fxp = c.property("ADBE Effect Parade"), j;
+                for (j = fxp.numProperties; j >= 1; j--) {
+                    try { if (fxp.property(j).matchName === "ADBE Drop Shadow") { fxp.property(j).remove(); } } catch (eR) {}
+                }
+                var fx = addFx(c, "ADBE Fill", "KT RGB Fill");
+                fxSet(fx, ["ADBE Fill-0002", "Color"], cols[k]);
+                try { c.blendingMode = BlendingMode.ADD; } catch (eB) {}
+                var tg = c.property("ADBE Transform Group");
+                tg.property("ADBE Anchor Point").expression = rgbAnchorExpr(B, S.rgbDur, fd, seed, S.rgbIdle, line.size * S.rgbOff / 100, sg[k]);
+                tg.property("ADBE Opacity").expression = rgbOpacityExpr(B, S.rgbDur, fd, seed, S.rgbIdle);
+                out.push(c);
+            } catch (e) {}
+        }
+        return out;
+    }
+
+    /* ---------------- build one scene/block ---------------- */
+    function buildBlock(comp, block, bi, S) {
+        var fd = comp.frameDuration, W = comp.width, H = comp.height, i;
+        var tIn = block.start, tOut = block.end;
+        // v4: exit window. exitStart = when the outro begins, layEnd = when text layers end.
+        var ex = S.exitStyle, od = S.outFrames * fd, exitStart = tOut, layEnd = tOut;
+        if (ex === 1) { exitStart = tOut - S.exitFrames * fd; }
+        else if (ex >= 2) {
+            exitStart = Math.max(block.lastWord + 8 * fd, tOut - od);
+            layEnd = Math.max(tOut, exitStart + od);
+        }
+        var tailEnd = layEnd + ((ex === 2 && S.ash) ? S.dustLife * fd * 1.3 + 2 * fd : 0);
+        if (tailEnd > comp.duration) { comp.duration = tailEnd; }
+        var wind = null;
+        if (S.windDir === 7) { wind = windVec(S, { ax: 0, dir: -1 }); }   // random: same wind for the whole scene
+
+        var nul = comp.layers.addNull();
+        nul.name = "KT Block " + (bi + 1);
+        nul.inPoint = tIn; nul.outPoint = tOut;
+        nul.property("ADBE Transform Group").property("ADBE Position").setValue([W / 2, H / 2]);
+        if (S.drift) {
+            var dx = rnd(-1, 1) * W * 0.02, dy = rnd(-1, 1) * H * 0.015;
+            nul.property("ADBE Transform Group").property("ADBE Scale").expression =
+                "s=linear(time,inPoint,outPoint,100," + (100 + S.driftAmt) + "); [s,s];";
+            nul.property("ADBE Transform Group").property("ADBE Position").expression =
+                "value+[linear(time,inPoint,outPoint,0," + dx.toFixed(2) + "),linear(time,inPoint,outPoint,0," + dy.toFixed(2) + ")];";
+            nul.property("ADBE Transform Group").property("ADBE Rotate Z").expression =
+                "value+linear(time,inPoint,outPoint,0," + rnd(-2.5, 2.5).toFixed(2) + ");";
+        }
+
+        var layers = [], info = [];
+        for (i = 0; i < block.length; i++) {
+            var line = block[i];
+            var emph = line.style !== "white";
+            line.D = line.tagD || ((S.swing || S.shake) && (emph || S.motionSmall) ? pickDir(S) : { ax: 0, dir: -1 });
+            var l = makeTextLayer(comp, line, S);
+            l.inPoint = tIn; l.outPoint = layEnd;
+            var charTimes = addReveal(l, line, S, fd);
+            var isRed = line.style === "red" || line.style === "fly";
+            var flashed = S.flash && (isRed || line.style === "outline" || (S.flashBig && line.style === "big"));
+            if (flashed) {
+                addFlash(l, line, S, charTimes, fd);
+            }
+            if (emph && S.arc && line.style !== "fly") { addArc(l, line, S); }
+            if (emph && S.jitter) { addJitter(l, line, S); }
+            if (S.shine && emph && charTimes && charTimes.length) {
+                addShine(l, line, S, charTimes[charTimes.length - 1] + (S.swingFrames + 6) * fd);
+            }
+            if (S.scramble && emph && charTimes && charTimes.length) { addScramble(l, charTimes, S, fd); }
+            if (S.neon && line.style === "outline") { addNeon(l, line, S, fd); }
+            var lw = (block.length > 1) ? rnd(0, 0.12) * od : 0, xs = exitStart + lw, dInfo = null, wv = null;
+            if (ex >= 2 && xs + od * 0.5 > layEnd) { xs = exitStart; }
+            if (ex === 1) { addExit(l, line, S, tOut, fd); }
+            else if (ex === 2) { wv = wind || windVec(S, line.D); dInfo = addDust(l, line, S, xs, od, fd, wv); }
+            else if (ex === 3) { addGlitchOut(l, line, S, xs, od, fd); }
+            else if (ex === 4) { addFlyOut(l, line, S, xs, od, fd); }
+            if (S.shadow) { addShadow(l); }
+            if (emph && S.glitch && line.style === "red" && Math.random() < 0.4) { addGlitch(l, line.times[0], fd); }
+            if (S.mblur) { l.motionBlur = true; }
+            l.property("ADBE Transform Group").property("ADBE Rotate Z").setValue(emph ? rnd(-7, 7) : rnd(-2, 2));
+            var dir = line.D.dir;
+            if ((S.swing || S.shake) && (emph || S.motionSmall)) { dir = addMotion(l, line, S, fd); }
+            layers.push(l);
+            info.push({ flashed: flashed, isRed: isRed, charTimes: charTimes, dir: dir, ax: line.D.ax, emph: emph,
+                        xs: xs, dInfo: dInfo, wind: wv });
+        }
+
+        // ---- layout (measure when fully revealed) ----
+        var tm = Math.max(tIn, Math.min(tOut, exitStart) - fd);
+        var rects = [], totalH = 0, ov;
+        for (i = 0; i < layers.length; i++) {
+            var r = layers[i].sourceRectAtTime(tm, false);
+            rects.push(r);
+            layers[i].property("ADBE Transform Group").property("ADBE Anchor Point")
+                .setValue([r.left + r.width / 2, r.top + r.height / 2]);
+        }
+        var overlaps = [0];
+        totalH = rects[0].height;
+        for (i = 1; i < rects.length; i++) {
+            var bothBig = block[i].style !== "white" || block[i - 1].style !== "white";
+            ov = Math.min(rects[i].height, rects[i - 1].height) * (bothBig ? S.overlap / 100 : 0.05);
+            overlaps.push(ov);
+            totalH += rects[i].height - ov;
+        }
+        var vpos = S.vpos;
+        if (vpos === 3) { vpos = Math.floor(Math.random() * 3); }
+        var cy = H * [0.5, 0.36, 0.64][vpos];
+        var y = cy - totalH / 2;
+        for (i = 0; i < layers.length; i++) {
+            y -= overlaps[i];
+            var h = rects[i].height, w = rects[i].width;
+            var x = W / 2 + rnd(-1, 1) * W * S.spread / 100 * (block[i].style === "white" ? 1 : 0.5);
+            var m = W * 0.04;
+            if (w > W - 2 * m) { x = W / 2; }
+            else {
+                if (x - w / 2 < m) { x = m + w / 2; }
+                if (x + w / 2 > W - m) { x = W - m - w / 2; }
+            }
+            layers[i].property("ADBE Transform Group").property("ADBE Position").setValue([x, y + h / 2]);
+            y += h;
+            layers[i].parent = nul;
+        }
+
+        // ---- v3 extras that need final layout: ghost echo, pixel squares ----
+        var extra = [];
+        for (i = 0; i < layers.length; i++) {
+            if (S.ghost && info[i].flashed && info[i].charTimes && info[i].charTimes.length) {
+                var g = addGhost(layers[i], block[i], S, info[i].charTimes, fd, info[i].dir, info[i].ax);
+                if (g) { extra.push(g); }
+            }
+            if (S.pixels && info[i].isRed && (S.pixAll || !S.pixDone)) {
+                var px = addPixels(comp, layers[i], block[i], S, fd, block[i].times[0]);
+                if (px) { extra.push(px); S.pixDone = true; }
+            }
+            // v4: RGB split copies (arrival burst, + exit burst for glitch-out)
+            if (S.rgb && info[i].emph && info[i].charTimes && info[i].charTimes.length) {
+                var B = [info[i].charTimes[0], block[i].times[0] + S.swingFrames * fd];
+                if (ex === 3) { B.push(info[i].xs); }
+                var rc = addRGB(layers[i], block[i], S, B, fd);
+                for (var q = 0; q < rc.length; q++) { extra.push(rc[q]); }
+            }
+            // v4: ash flakes blowing away (Thanos dust)
+            if (ex === 2 && S.ash && info[i].dInfo) {
+                var ash = addAshParticles(comp, layers[i], block[i], S, info[i].xs, od, fd, info[i].wind, info[i].dInfo);
+                if (ash) { extra.push(ash); }
+            }
+        }
+        nul.moveToBeginning();
+
+        // ---- v3: put everything under the selected layer (e.g. roto'd speaker in front of the text) ----
+        if (S.underLayer) {
+            var all = layers.concat(extra), ok = true;
+            all.sort(function (a, b) { return a.index - b.index; });
+            for (i = all.length - 1; i >= 0; i--) { try { all[i].moveAfter(S.underLayer); } catch (eU) { ok = false; } }
+        }
+    }
+
+    /* ---------------- main ---------------- */
+    function run(S, txt) {
+        var comp = app.project.activeItem;
+        if (!(comp && comp instanceof CompItem)) { alert("Please open/select a composition first."); return; }
+        var blocks = parseText(txt);
+        if (!blocks.length) { alert("Text box is empty."); return; }
+        var fd = comp.frameDuration;
+        S.underLayer = null; S.pixDone = false;
+        if (S.under) {
+            if (comp.selectedLayers.length) { S.underLayer = comp.selectedLayers[0]; }
+            else { alert("'Text under selected layer' is on, but no layer is selected. Text will be placed on top."); }
+        }
+        var mk = S.markers ? getMarkerTimes(comp) : [];
+        var wi = 0, nextFree = comp.time, b, li, w, last = comp.time;
+
+        for (b = 0; b < blocks.length; b++) {
+            blocks[b].start = null;
+            for (li = 0; li < blocks[b].length; li++) {
+                var line = blocks[b][li];
+                line.times = [];
+                for (w = 0; w < line.words.length; w++) {
+                    var wt = (wi < mk.length) ? mk[wi] : nextFree;
+                    if (blocks[b].start === null) { blocks[b].start = wt; }
+                    line.times.push(wt);
+                    last = wt;
+                    nextFree = wt + S.wordFrames * fd;
+                    wi++;
+                }
+            }
+            blocks[b].lastWord = last;
+            nextFree = last + (S.holdFrames + ((S.exitStyle >= 2 && S.outWait) ? S.outFrames : 0)) * fd;
+        }
+        for (b = 0; b < blocks.length; b++) {
+            var hold = (S.holdFrames + ((S.exitStyle >= 2 && S.outWait) ? S.outFrames : 0)) * fd;
+            var e = (b + 1 < blocks.length) ? blocks[b + 1].start : blocks[b].lastWord + hold;
+            if (e <= blocks[b].lastWord) { e = blocks[b].lastWord + hold; }
+            blocks[b].end = e;
+        }
+        if (S.mblur) { comp.motionBlur = true; }
+        S.swingCount = 0;
+        for (b = 0; b < blocks.length; b++) { buildBlock(comp, blocks[b], b, S); }
+        if (S.transition) { for (b = 1; b < blocks.length; b++) { addFlashTransition(comp, blocks[b].start, fd); } }
+    }
+
+    function fontFromSelected() {
+        var comp = app.project.activeItem;
+        if (comp && comp instanceof CompItem && comp.selectedLayers.length) {
+            var l = comp.selectedLayers[0];
+            if (l instanceof TextLayer) {
+                return l.property("ADBE Text Properties").property("ADBE Text Document").value.font;
+            }
+        }
+        alert("Select a text layer that already uses the font you want.");
+        return null;
+    }
+
+    /* ---------------- UI ----------------
+       Layout fix: the old single long column (with a fake scrollbar) did not scroll in AE,
+       so lower controls were unreachable. Controls are now split into TABS, so every tab is
+       short and fits in a small docked panel. CREATE button is always visible at the bottom. */
+    function buildUI(thisObj) {
+        var p = (thisObj instanceof Panel) ? thisObj : new Window("palette", SCRIPT, undefined, { resizeable: true });
+        p.orientation = "column"; p.alignChildren = ["fill", "top"]; p.spacing = 4; p.margins = 6;
+
+        var tabs = p.add("tabbedpanel");
+        tabs.alignment = ["fill", "fill"]; tabs.alignChildren = ["fill", "top"];
+        tabs.preferredSize = [340, 420]; tabs.minimumSize = [220, 120];
+
+        function tab(name) {
+            var t = tabs.add("tab", undefined, name);
+            t.orientation = "column"; t.alignChildren = ["fill", "top"]; t.spacing = 4; t.margins = [6, 8, 6, 6];
+            return t;
+        }
+        function row(parent, label, def, w) {
+            var g = parent.add("group"); g.alignChildren = ["left", "center"]; g.spacing = 4;
+            var s = g.add("statictext", undefined, label); s.preferredSize.width = 120;
+            var e = g.add("edittext", undefined, def); e.preferredSize.width = w || 60;
+            return e;
+        }
+
+        // ---- TAB 1 : Text ----
+        var tT = tab("Text");
+        tT.add("statictext", undefined, "1 line = 1 layer, blank line = new scene");
+        var et = tT.add("edittext", undefined, gs("text", SAMPLE), { multiline: true, scrolling: true, wantReturn: true });
+        et.alignment = ["fill", "fill"]; et.preferredSize = [280, 170]; et.minimumSize = [150, 60];
+        tT.add("statictext", undefined, "*red*  !BIG white!  _outline_  #FLY letters#  plain = small");
+
+        // ---- TAB 2 : Timing ----
+        var tTi = tab("Timing");
+        var eWord = row(tTi, "Frames / word", gs("word", "6"));
+        var eChar = row(tTi, "Frames / letter", gs("char", "1"));
+        var ePop = row(tTi, "Word pop length", gs("pop", "3"));
+        var eHold = row(tTi, "Hold after scene", gs("hold", "14"));
+        var cMark = tTi.add("checkbox", undefined, "Sync words to markers");
+        cMark.value = gs("mark", "false") === "true";
+        tTi.add("statictext", undefined, "(markers of selected layer, else comp markers)");
+
+        // ---- TAB 3 : Look (size / color / font) ----
+        var tL = tab("Look");
+        var eSmall = row(tL, "Small size % of H", gs("small", "6"));
+        var eRed = row(tL, "Red size % of H", gs("redp", "15"));
+        var eBig = row(tL, "Big white % of H", gs("big", "12"));
+        var eColor = row(tL, "Red color (hex)", gs("color", "#CC0000"), 80);
+        function fontRow(label, k, def) {
+            var g = tL.add("group"); g.alignChildren = ["left", "center"]; g.spacing = 4;
+            g.add("statictext", undefined, label).preferredSize.width = 70;
+            var e = g.add("edittext", undefined, gs(k, def)); e.preferredSize.width = 150;
+            var b = g.add("button", undefined, "Get"); b.preferredSize = [40, 22];
+            b.onClick = function () { var f = fontFromSelected(); if (f) { e.text = f; } };
+            return e;
+        }
+        var eFW = fontRow("Light font", "fw", "Arial-BoldMT");
+        var eFH = fontRow("Heavy font", "fh", "Arial-Black");
+
+        // ---- TAB 4 : Layout ----
+        var tLa = tab("Layout");
+        var gV = tLa.add("group"); gV.alignChildren = ["left", "center"]; gV.spacing = 4;
+        gV.add("statictext", undefined, "Block position").preferredSize.width = 120;
+        var dV = gV.add("dropdownlist", undefined, ["Center", "Upper", "Lower", "Random"]);
+        dV.selection = parseInt(gs("vpos", "0"), 10) || 0;
+        var eSpread = row(tLa, "Side spread %", gs("spread", "8"));
+        var eOverlap = row(tLa, "Big overlap %", gs("overlap", "18"));
+        var eArc = row(tLa, "Curve amount %", gs("arcAmt", "100"));
+        var eJit = row(tLa, "Jitter amount %", gs("jitAmt", "100"));
+        var cUnder = tLa.add("checkbox", undefined, "Text under selected layer (roto subject)");
+        cUnder.value = gs("under", "false") === "true";
+
+        // ---- TAB 5 : Options ----
+        var tO = tab("Options"); tO.alignChildren = ["left", "top"];
+        function cb(label, k, def) { var x = tO.add("checkbox", undefined, label); x.value = gs(k, def) === "true"; return x; }
+        var cArc = cb("Curved baseline on big words", "arc", "true");
+        var cJit = cb("Random letter jitter", "jit", "true");
+        var cGl = cb("Pixel glitch on some red words", "glitch", "true");
+        var cDrift = cb("Slow push / drift (per scene)", "drift", "true");
+        var cMB = cb("Motion blur", "mb", "true");
+        var cSh = cb("Soft drop shadow", "sh", "true");
+        var cTr = cb("White flash transition between scenes", "trans", "false");
+        var cTy = cb("Small words type letter by letter", "smallType", "true");
+        var gTk = tO.add("group"); gTk.spacing = 4;
+        gTk.add("statictext", undefined, "Overlap tracking").preferredSize.width = 100;
+        var eTk = gTk.add("edittext", undefined, gs("trackAmt", "120")); eTk.preferredSize.width = 45;
+        gTk.add("statictext", undefined, "frames");
+        var eTkF = gTk.add("edittext", undefined, gs("trackF", "6")); eTkF.preferredSize.width = 35;
+        var gFy = tO.add("group"); gFy.spacing = 4;
+        gFy.add("statictext", undefined, "#fly# frames/letter").preferredSize.width = 100;
+        var eFyF = gFy.add("edittext", undefined, gs("flyF", "3")); eFyF.preferredSize.width = 35;
+        gFy.add("statictext", undefined, "spread");
+        var eFyS = gFy.add("edittext", undefined, gs("flyS", "300")); eFyS.preferredSize.width = 45;
+
+        // ---- TAB 6 : Flash (v2 white electric flash) ----
+        var tF = tab("Flash");
+        function cbx(parent, label, k, def) { var x = parent.add("checkbox", undefined, label); x.value = gs(k, def) === "true"; return x; }
+        var cFl = cbx(tF, "White flash on red / outline letters", "flash", "true");
+        var cFlB = cbx(tF, "Also flash BIG white words", "flashBig", "false");
+        var cFlG = cbx(tF, "Glow burst with the flash", "flashGlow", "true");
+        var eFlF = row(tF, "Flash length (frames)", gs("flashF", "6"));
+        var eFlA = row(tF, "Flash strength %", gs("flashA", "100"));
+        var eFlS = row(tF, "Flash scale-up %", gs("flashS", "12"));
+        var eGl = row(tF, "Glow intensity", gs("glowA", "2.5"));
+        var eStk = row(tF, "Streak blur % of size", gs("streak", "25"));
+        var cGh = cbx(tF, "White outline ghost echo", "ghost", "true");
+        var eGhA = row(tF, "Ghost opacity %", gs("ghostA", "80"));
+        var eGhO = row(tF, "Ghost offset % of size", gs("ghostO", "10"));
+        var cPx = cbx(tF, "Pixel squares on red intro", "pixels", "true");
+        var cPxA = cbx(tF, "...on every red word (else 1st only)", "pixAll", "false");
+        var ePxN = row(tF, "Pixel count / frames", gs("pixN", "14"), 40);
+        var ePxF = ePxN.parent.add("edittext", undefined, gs("pixF", "6")); ePxF.preferredSize.width = 35;
+
+        // ---- TAB 7 : Motion (v2 curved swing-in + front-back settle) ----
+        var tM = tab("Motion");
+        var gM = tM.add("group"); gM.spacing = 6;
+        var cSw = cbx(gM, "Curved swing-in", "swing", "true");
+        var cSk = cbx(gM, "Front-back shake", "shake", "true");
+        var cMs = cbx(tM, "Also move small white text", "motionSmall", "false");
+        function dd(parent, label, items, k, def) {
+            var g = parent.add("group"); g.alignChildren = ["left", "center"]; g.spacing = 4;
+            g.add("statictext", undefined, label).preferredSize.width = 120;
+            var d = g.add("dropdownlist", undefined, items);
+            d.selection = parseInt(gs(k, def), 10) || 0;
+            return d;
+        }
+        // v4: entry side (indices must match pickDir()). Per-line override: start a line with [L] [R] [T] [B]
+        var dDir = dd(tM, "Comes from", ["Alternate L/R", "Left", "Right", "Random L/R", "Top", "Bottom",
+                                         "Alternate T/B", "Cycle L-T-R-B", "Random any side"], "swDir", "0");
+        var cLd = cbx(tM, "Letters also slide in from that side", "letterDir", "true");
+        tM.add("statictext", undefined, "Per line: start with [L] [R] [T] [B]  e.g. [T]*ever*");
+        var dArc = dd(tM, "Curve", ["Rises from below", "Drops from above", "Random"], "arcDir", "0");
+        var eSwF = row(tM, "Swing length (frames)", gs("swF", "9"));
+        var eSwA = row(tM, "Swing angle (deg)", gs("swA", "40"));
+        var eSwR = row(tM, "Curve radius % of H", gs("swR", "55"));
+        var eSwS = row(tM, "Start scale %", gs("swS", "70"));
+        var eShP = row(tM, "Shake push % of size", gs("shP", "12"));
+        var eShD = row(tM, "Depth punch %", gs("shD", "10"));
+        var eShF = row(tM, "Shake speed (Hz)", gs("shF", "3.5"));
+        var eShK = row(tM, "Shake decay", gs("shK", "5.5"));
+        var eShR = row(tM, "Shake rotate (deg)", gs("shR", "3"));
+
+        // ---- TAB 8 : Outro (v4 exit styles incl. THANOS-SNAP DUST) ----
+        var tX = tab("Outro");
+        // indices must match buildBlock(): 0 none, 1 fade+shrink, 2 Thanos dust, 3 glitch-out, 4 fly-out
+        var dEx = dd(tX, "Exit style", ["None (hard cut)", "Fade + shrink", "Thanos dust (ash)",
+                                        "Digital glitch-out", "Fly-out (entry dir)"], "exitStyle",
+                     gs("exit", "false") === "true" ? "1" : "2");
+        var eOutF = row(tX, "Outro length (frames)", gs("outF", "36"));
+        var cOutW = cbx(tX, "Wait for outro before next scene", "outWait", "true");
+        // indices must match windVec(): 0 R+up,1 R,2 L,3 up,4 L+up,5 R+down,6 back to entry side,7 random
+        var dWind = dd(tX, "Wind blows", ["Right + up", "Right", "Left", "Up", "Left + up", "Right + down",
+                                          "Back where it came from", "Random (per scene)"], "windDir", "0");
+        // indices must match dustOrder(): 0 random,1 L>R,2 R>L,3 center out,4 upwind first
+        var dOrd = dd(tX, "Dust order", ["Random (like the movie)", "Left to right", "Right to left",
+                                         "Center outward", "Upwind side first"], "dustOrder", "0");
+        var eWindA = row(tX, "Wind strength %", gs("windA", "40"));
+        var cErode = cbx(tX, "Letters crumble (Turbulent + Scatter)", "erode", "true");
+        var eErodeA = row(tX, "Crumble amount %", gs("erodeA", "100"));
+        var cAsh = cbx(tX, "Ash flake particles", "ash", "true");
+        var eAshN = row(tX, "Flakes per line", gs("ashN", "80"));
+        var eAshL = row(tX, "Flake life (frames)", gs("ashL", "30"));
+        var eAshT = row(tX, "Flake swirl (px)", gs("ashT", "40"));
+        var eAshC = row(tX, "Ash color (hex)", gs("ashC", "#8C8782"), 80);
+
+        // ---- TAB 9 : FX (v4 digital creative) ----
+        var tFx = tab("FX");
+        var cScr = cbx(tFx, "Decode / scramble letters (hacker)", "scramble", "false");
+        var eScrF = row(tFx, "Scramble frames / letter", gs("scrF", "4"));
+        var cRgb = cbx(tFx, "RGB split (chromatic) glitch", "rgb", "false");
+        var eRgbD = row(tFx, "RGB burst length (s)", gs("rgbD", "0.4"));
+        var eRgbO = row(tFx, "RGB offset % of size", gs("rgbO", "6"));
+        var eRgbI = row(tFx, "Idle glitch chance %", gs("rgbI", "4"));
+        var cShine = cbx(tFx, "Shine wave over big words", "shine", "false");
+        var eShnD = row(tFx, "Shine sweep (s)", gs("shnD", "0.6"));
+        var eShnE = row(tFx, "Repeat every (s, 0=once)", gs("shnE", "0"));
+        var cNeon = cbx(tFx, "Neon flicker on _outline_ words", "neon", "false");
+        var eNeoF = row(tFx, "Neon flicker frames", gs("neoF", "8"));
+
+        tabs.selection = 0;
+
+        // ---- bottom buttons (always visible) ----
+        var gb = p.add("group"); gb.alignment = ["fill", "bottom"]; gb.spacing = 4;
+        var bGo = gb.add("button", undefined, "CREATE ANIMATION"); bGo.alignment = ["fill", "center"];
+        var bSample = gb.add("button", undefined, "Sample"); bSample.preferredSize.width = 60;
+
+        bSample.onClick = function () { et.text = SAMPLE; tabs.selection = 0; };
+
+        bGo.onClick = function () {
+            var S = {
+                wordFrames: num(eWord.text, 6), charFrames: num(eChar.text, 1), popFrames: num(ePop.text, 3),
+                holdFrames: num(eHold.text, 14), markers: cMark.value,
+                smallPct: num(eSmall.text, 6), redPct: num(eRed.text, 15), bigPct: num(eBig.text, 12),
+                red: hexToRGB(eColor.text), fontWhite: trim(eFW.text), fontHeavy: trim(eFH.text),
+                vpos: dV.selection ? dV.selection.index : 0, spread: num(eSpread.text, 8),
+                overlap: num(eOverlap.text, 18), arcAmt: num(eArc.text, 100), jitAmt: num(eJit.text, 100),
+                arc: cArc.value, jitter: cJit.value, glitch: cGl.value, drift: cDrift.value, driftAmt: 4,
+                mblur: cMB.value, shadow: cSh.value, exitFrames: 4,
+                exitStyle: dEx.selection ? dEx.selection.index : 0, outFrames: Math.max(4, num(eOutF.text, 36)),
+                outWait: cOutW.value, windDir: dWind.selection ? dWind.selection.index : 0,
+                dustOrder: dOrd.selection ? dOrd.selection.index : 0, windAmt: num(eWindA.text, 40),
+                erode: cErode.value, erodeAmt: num(eErodeA.text, 100), ash: cAsh.value,
+                dustCount: Math.max(0, Math.min(400, num(eAshN.text, 80))), dustLife: Math.max(4, num(eAshL.text, 30)),
+                dustTurb: num(eAshT.text, 40), ashColor: hexToRGB(eAshC.text), letterDir: cLd.value,
+                scramble: cScr.value, scrFrames: Math.max(1, num(eScrF.text, 4)),
+                rgb: cRgb.value, rgbDur: Math.max(0.05, num(eRgbD.text, 0.4)), rgbOff: num(eRgbO.text, 6),
+                rgbIdle: Math.max(0, Math.min(1, num(eRgbI.text, 4) / 100)),
+                shine: cShine.value, shineDur: Math.max(0.05, num(eShnD.text, 0.6)), shineEvery: Math.max(0, num(eShnE.text, 0)),
+                neon: cNeon.value, neonFrames: Math.max(1, num(eNeoF.text, 8)),
+                flash: cFl.value, flashBig: cFlB.value, flashGlow: cFlG.value,
+                flashFrames: Math.max(2, num(eFlF.text, 6)), flashAmt: num(eFlA.text, 100),
+                flashScale: num(eFlS.text, 12), glowAmt: num(eGl.text, 2.5),
+                swing: cSw.value, shake: cSk.value, motionSmall: cMs.value,
+                swingDir: dDir.selection ? dDir.selection.index : 0, arcDir: dArc.selection ? dArc.selection.index : 0,
+                swingFrames: Math.max(1, num(eSwF.text, 9)), swingAngle: num(eSwA.text, 40),
+                swingRadius: num(eSwR.text, 55), swingScale: num(eSwS.text, 70),
+                shakePush: num(eShP.text, 12), shakeDepth: num(eShD.text, 10),
+                shakeFreq: num(eShF.text, 3.5), shakeDecay: Math.max(0.1, num(eShK.text, 5.5)), swingCount: 0,
+                shakeRot: num(eShR.text, 3), streak: num(eStk.text, 25),
+                ghost: cGh.value, ghostAmt: num(eGhA.text, 80), ghostOff: num(eGhO.text, 10),
+                pixels: cPx.value, pixAll: cPxA.value, pixCount: Math.max(1, num(ePxN.text, 14)), pixFrames: Math.max(1, num(ePxF.text, 6)),
+                transition: cTr.value, smallType: cTy.value, trackAmt: num(eTk.text, 120), trackFrames: Math.max(1, num(eTkF.text, 6)),
+                flyFrames: Math.max(1, num(eFyF.text, 3)), flySpread: num(eFyS.text, 300), tightFrames: 8,
+                under: cUnder.value
+            };
+            ss("shR", eShR.text); ss("streak", eStk.text); ss("ghost", cGh.value); ss("ghostA", eGhA.text);
+            ss("ghostO", eGhO.text); ss("pixels", cPx.value); ss("pixAll", cPxA.value); ss("pixN", ePxN.text);
+            ss("pixF", ePxF.text); ss("trans", cTr.value); ss("smallType", cTy.value); ss("trackAmt", eTk.text);
+            ss("trackF", eTkF.text); ss("flyF", eFyF.text); ss("flyS", eFyS.text); ss("under", cUnder.value);
+            ss("flash", cFl.value); ss("flashBig", cFlB.value); ss("flashGlow", cFlG.value); ss("flashF", eFlF.text);
+            ss("flashA", eFlA.text); ss("flashS", eFlS.text); ss("glowA", eGl.text); ss("swing", cSw.value);
+            ss("shake", cSk.value); ss("motionSmall", cMs.value); ss("swDir", S.swingDir); ss("arcDir", S.arcDir);
+            ss("swF", eSwF.text); ss("swA", eSwA.text); ss("swR", eSwR.text); ss("swS", eSwS.text);
+            ss("shP", eShP.text); ss("shD", eShD.text); ss("shF", eShF.text); ss("shK", eShK.text);
+            ss("text", et.text); ss("word", eWord.text); ss("char", eChar.text); ss("pop", ePop.text);
+            ss("hold", eHold.text); ss("mark", cMark.value); ss("small", eSmall.text); ss("redp", eRed.text);
+            ss("big", eBig.text); ss("color", eColor.text); ss("fw", eFW.text); ss("fh", eFH.text);
+            ss("vpos", S.vpos); ss("spread", eSpread.text); ss("overlap", eOverlap.text); ss("arcAmt", eArc.text);
+            ss("jitAmt", eJit.text); ss("arc", cArc.value); ss("jit", cJit.value); ss("glitch", cGl.value);
+            ss("drift", cDrift.value); ss("mb", cMB.value); ss("sh", cSh.value);
+            ss("exitStyle", S.exitStyle); ss("outF", eOutF.text); ss("outWait", cOutW.value); ss("windDir", S.windDir);
+            ss("dustOrder", S.dustOrder); ss("windA", eWindA.text); ss("erode", cErode.value); ss("erodeA", eErodeA.text);
+            ss("ash", cAsh.value); ss("ashN", eAshN.text); ss("ashL", eAshL.text); ss("ashT", eAshT.text);
+            ss("ashC", eAshC.text); ss("letterDir", cLd.value); ss("scramble", cScr.value); ss("scrF", eScrF.text);
+            ss("rgb", cRgb.value); ss("rgbD", eRgbD.text); ss("rgbO", eRgbO.text); ss("rgbI", eRgbI.text);
+            ss("shine", cShine.value); ss("shnD", eShnD.text); ss("shnE", eShnE.text); ss("neon", cNeon.value);
+            ss("neoF", eNeoF.text);
+
+            app.beginUndoGroup(SCRIPT);
+            try { run(S, et.text); }
+            catch (err) { alert("Error: " + err.toString() + (err.line ? " (line " + err.line + ")" : "")); }
+            app.endUndoGroup();
+        };
+
+        p.onResizing = p.onResize = function () { this.layout.resize(); };
+        p.layout.layout(true);
+        p.layout.resize();
+        if (p instanceof Window) { p.center(); p.show(); }
+        return p;
+    }
+
+    buildUI(thisObj);
+})(this);
