@@ -1126,7 +1126,6 @@
         var cDrift = cb("Slow push / drift (per scene)", "drift", "true");
         var cMB = cb("Motion blur", "mb", "true");
         var cSh = cb("Soft drop shadow", "sh", "true");
-        var cEx = cb("Exit animation (else hard cut)", "exit", "false");
         var cTr = cb("White flash transition between scenes", "trans", "false");
         var cTy = cb("Small words type letter by letter", "smallType", "true");
         var gTk = tO.add("group"); gTk.spacing = 4;
@@ -1172,7 +1171,11 @@
             d.selection = parseInt(gs(k, def), 10) || 0;
             return d;
         }
-        var dDir = dd(tM, "Comes from", ["Alternate L/R", "Left", "Right", "Random"], "swDir", "0");
+        // v4: entry side (indices must match pickDir()). Per-line override: start a line with [L] [R] [T] [B]
+        var dDir = dd(tM, "Comes from", ["Alternate L/R", "Left", "Right", "Random L/R", "Top", "Bottom",
+                                         "Alternate T/B", "Cycle L-T-R-B", "Random any side"], "swDir", "0");
+        var cLd = cbx(tM, "Letters also slide in from that side", "letterDir", "true");
+        tM.add("statictext", undefined, "Per line: start with [L] [R] [T] [B]  e.g. [T]*ever*");
         var dArc = dd(tM, "Curve", ["Rises from below", "Drops from above", "Random"], "arcDir", "0");
         var eSwF = row(tM, "Swing length (frames)", gs("swF", "9"));
         var eSwA = row(tM, "Swing angle (deg)", gs("swA", "40"));
@@ -1183,6 +1186,43 @@
         var eShF = row(tM, "Shake speed (Hz)", gs("shF", "3.5"));
         var eShK = row(tM, "Shake decay", gs("shK", "5.5"));
         var eShR = row(tM, "Shake rotate (deg)", gs("shR", "3"));
+
+        // ---- TAB 8 : Outro (v4 exit styles incl. THANOS-SNAP DUST) ----
+        var tX = tab("Outro");
+        // indices must match buildBlock(): 0 none, 1 fade+shrink, 2 Thanos dust, 3 glitch-out, 4 fly-out
+        var dEx = dd(tX, "Exit style", ["None (hard cut)", "Fade + shrink", "Thanos dust (ash)",
+                                        "Digital glitch-out", "Fly-out (entry dir)"], "exitStyle",
+                     gs("exit", "false") === "true" ? "1" : "2");
+        var eOutF = row(tX, "Outro length (frames)", gs("outF", "36"));
+        var cOutW = cbx(tX, "Wait for outro before next scene", "outWait", "true");
+        // indices must match windVec(): 0 R+up,1 R,2 L,3 up,4 L+up,5 R+down,6 back to entry side,7 random
+        var dWind = dd(tX, "Wind blows", ["Right + up", "Right", "Left", "Up", "Left + up", "Right + down",
+                                          "Back where it came from", "Random (per scene)"], "windDir", "0");
+        // indices must match dustOrder(): 0 random,1 L>R,2 R>L,3 center out,4 upwind first
+        var dOrd = dd(tX, "Dust order", ["Random (like the movie)", "Left to right", "Right to left",
+                                         "Center outward", "Upwind side first"], "dustOrder", "0");
+        var eWindA = row(tX, "Wind strength %", gs("windA", "40"));
+        var cErode = cbx(tX, "Letters crumble (Turbulent + Scatter)", "erode", "true");
+        var eErodeA = row(tX, "Crumble amount %", gs("erodeA", "100"));
+        var cAsh = cbx(tX, "Ash flake particles", "ash", "true");
+        var eAshN = row(tX, "Flakes per line", gs("ashN", "80"));
+        var eAshL = row(tX, "Flake life (frames)", gs("ashL", "30"));
+        var eAshT = row(tX, "Flake swirl (px)", gs("ashT", "40"));
+        var eAshC = row(tX, "Ash color (hex)", gs("ashC", "#8C8782"), 80);
+
+        // ---- TAB 9 : FX (v4 digital creative) ----
+        var tFx = tab("FX");
+        var cScr = cbx(tFx, "Decode / scramble letters (hacker)", "scramble", "false");
+        var eScrF = row(tFx, "Scramble frames / letter", gs("scrF", "4"));
+        var cRgb = cbx(tFx, "RGB split (chromatic) glitch", "rgb", "false");
+        var eRgbD = row(tFx, "RGB burst length (s)", gs("rgbD", "0.4"));
+        var eRgbO = row(tFx, "RGB offset % of size", gs("rgbO", "6"));
+        var eRgbI = row(tFx, "Idle glitch chance %", gs("rgbI", "4"));
+        var cShine = cbx(tFx, "Shine wave over big words", "shine", "false");
+        var eShnD = row(tFx, "Shine sweep (s)", gs("shnD", "0.6"));
+        var eShnE = row(tFx, "Repeat every (s, 0=once)", gs("shnE", "0"));
+        var cNeon = cbx(tFx, "Neon flicker on _outline_ words", "neon", "false");
+        var eNeoF = row(tFx, "Neon flicker frames", gs("neoF", "8"));
 
         tabs.selection = 0;
 
@@ -1202,7 +1242,18 @@
                 vpos: dV.selection ? dV.selection.index : 0, spread: num(eSpread.text, 8),
                 overlap: num(eOverlap.text, 18), arcAmt: num(eArc.text, 100), jitAmt: num(eJit.text, 100),
                 arc: cArc.value, jitter: cJit.value, glitch: cGl.value, drift: cDrift.value, driftAmt: 4,
-                mblur: cMB.value, shadow: cSh.value, exit: cEx.value, exitFrames: 4,
+                mblur: cMB.value, shadow: cSh.value, exitFrames: 4,
+                exitStyle: dEx.selection ? dEx.selection.index : 0, outFrames: Math.max(4, num(eOutF.text, 36)),
+                outWait: cOutW.value, windDir: dWind.selection ? dWind.selection.index : 0,
+                dustOrder: dOrd.selection ? dOrd.selection.index : 0, windAmt: num(eWindA.text, 40),
+                erode: cErode.value, erodeAmt: num(eErodeA.text, 100), ash: cAsh.value,
+                dustCount: Math.max(0, Math.min(400, num(eAshN.text, 80))), dustLife: Math.max(4, num(eAshL.text, 30)),
+                dustTurb: num(eAshT.text, 40), ashColor: hexToRGB(eAshC.text), letterDir: cLd.value,
+                scramble: cScr.value, scrFrames: Math.max(1, num(eScrF.text, 4)),
+                rgb: cRgb.value, rgbDur: Math.max(0.05, num(eRgbD.text, 0.4)), rgbOff: num(eRgbO.text, 6),
+                rgbIdle: Math.max(0, Math.min(1, num(eRgbI.text, 4) / 100)),
+                shine: cShine.value, shineDur: Math.max(0.05, num(eShnD.text, 0.6)), shineEvery: Math.max(0, num(eShnE.text, 0)),
+                neon: cNeon.value, neonFrames: Math.max(1, num(eNeoF.text, 8)),
                 flash: cFl.value, flashBig: cFlB.value, flashGlow: cFlG.value,
                 flashFrames: Math.max(2, num(eFlF.text, 6)), flashAmt: num(eFlA.text, 100),
                 flashScale: num(eFlS.text, 12), glowAmt: num(eGl.text, 2.5),
@@ -1233,7 +1284,14 @@
             ss("big", eBig.text); ss("color", eColor.text); ss("fw", eFW.text); ss("fh", eFH.text);
             ss("vpos", S.vpos); ss("spread", eSpread.text); ss("overlap", eOverlap.text); ss("arcAmt", eArc.text);
             ss("jitAmt", eJit.text); ss("arc", cArc.value); ss("jit", cJit.value); ss("glitch", cGl.value);
-            ss("drift", cDrift.value); ss("mb", cMB.value); ss("sh", cSh.value); ss("exit", cEx.value);
+            ss("drift", cDrift.value); ss("mb", cMB.value); ss("sh", cSh.value);
+            ss("exitStyle", S.exitStyle); ss("outF", eOutF.text); ss("outWait", cOutW.value); ss("windDir", S.windDir);
+            ss("dustOrder", S.dustOrder); ss("windA", eWindA.text); ss("erode", cErode.value); ss("erodeA", eErodeA.text);
+            ss("ash", cAsh.value); ss("ashN", eAshN.text); ss("ashL", eAshL.text); ss("ashT", eAshT.text);
+            ss("ashC", eAshC.text); ss("letterDir", cLd.value); ss("scramble", cScr.value); ss("scrF", eScrF.text);
+            ss("rgb", cRgb.value); ss("rgbD", eRgbD.text); ss("rgbO", eRgbO.text); ss("rgbI", eRgbI.text);
+            ss("shine", cShine.value); ss("shnD", eShnD.text); ss("shnE", eShnE.text); ss("neon", cNeon.value);
+            ss("neoF", eNeoF.text);
 
             app.beginUndoGroup(SCRIPT);
             try { run(S, et.text); }
