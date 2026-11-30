@@ -4,3 +4,8 @@ $ git clone https://github.com/nomanrafi/3d-glb-file-create project
 Result: SUCCESS
 ### 2. Configured git credentials (token hidden)
 Result: SUCCESS
+
+### Session #2
+- Configured git credentials (token hidden); cloned repo → SUCCESS
+- ffmpeg -i ref.mp4 -vf fps=4 / closeups at 24fps → montage contact sheets → SUCCESS (saved to assets/reference/frames/)
+- Copied reference video to assets/reference/reference_video.mp4 (3.5 MB) → SUCCESS

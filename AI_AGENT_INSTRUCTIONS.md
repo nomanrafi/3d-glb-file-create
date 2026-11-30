@@ -4,6 +4,7 @@
 ==========================================================================================
 
 READ THIS WHOLE FILE BEFORE DOING ANYTHING.
+THEN READ assets/reference/REFERENCE_VIDEO.md (reference video analysis) before working on the AE script.
 
 You (the AI agent) can be stopped at ANY moment because of a usage, message, or time limit.
 You will NOT get a warning. A different agent, on a different computer, in a different

@@ -7,3 +7,7 @@ Decision: interpreted as a damped oscillation along the arrival direction (horiz
 Why: user explicitly said "upor niche na" (not up-down); both axes are adjustable / can be zeroed in the Motion tab.
 ### 3. Reference video missing
 Decision: built from the written description since no video was attached.
+
+### Reference video stored in repo (Session #2)
+Decision: commit assets/reference/reference_video.mp4 (3.5 MB) + frame sheets + REFERENCE_VIDEO.md.
+Why: user said earlier agents failed because they never saw the video; the repo is the only memory.
