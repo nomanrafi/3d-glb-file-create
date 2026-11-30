@@ -1132,6 +1132,7 @@
         S.swingCount = 0;
         for (b = 0; b < blocks.length; b++) { buildBlock(comp, blocks[b], b, S); }
         if (S.transition) { for (b = 1; b < blocks.length; b++) { addFlashTransition(comp, blocks[b].start, fd); } }
+        return true;
     }
 
     function fontFromSelected() {
@@ -1163,100 +1164,123 @@
             t.orientation = "column"; t.alignChildren = ["fill", "top"]; t.spacing = 4; t.margins = [6, 8, 6, 6];
             return t;
         }
-        function row(parent, label, def, w) {
+        /* v5 SETTINGS REGISTRY: every control is registered once with its key + built-in default.
+           Used for: load / save, "Reset to defaults", and the panel undo / redo history (Ctrl+Z). */
+        var REG = [], busy = true;   // busy = true while building / applying (suppresses history)
+        function getV(r) {
+            if (r.t === "c") { return r.c.value ? "true" : "false"; }
+            if (r.t === "d") { return String(r.c.selection ? r.c.selection.index : 0); }
+            return String(r.c.text);
+        }
+        function setV(r, v) {
+            if (r.t === "c") { r.c.value = (String(v) === "true"); }
+            else if (r.t === "d") { var n = parseInt(v, 10); if (isNaN(n) || n < 0 || n >= r.c.items.length) { n = parseInt(r.d, 10) || 0; } r.c.selection = n; }
+            else { r.c.text = String(v); }
+        }
+        function reg(c, k, d, t, keep) {
+            var r = { c: c, k: k, d: String(d), t: t, keep: !!keep };
+            REG.push(r); setV(r, gs(k, r.d));
+            if (t === "c") { c.onClick = function () { onEdit(); }; } else { c.onChange = function () { onEdit(); }; }
+            return c;
+        }
+        function row(parent, label, k, def, w) {
             var g = parent.add("group"); g.alignChildren = ["left", "center"]; g.spacing = 4;
             var s = g.add("statictext", undefined, label); s.preferredSize.width = 120;
             var e = g.add("edittext", undefined, def); e.preferredSize.width = w || 60;
-            return e;
+            return reg(e, k, def, "e");
         }
 
         // ---- TAB 1 : Text ----
         var tT = tab("Text");
         tT.add("statictext", undefined, "1 line = 1 layer, blank line = new scene");
-        var et = tT.add("edittext", undefined, gs("text", SAMPLE), { multiline: true, scrolling: true, wantReturn: true });
+        var et = tT.add("edittext", undefined, "", { multiline: true, scrolling: true, wantReturn: true });
+        reg(et, "text", SAMPLE, "e", true);   // keep = Reset does not wipe the user's text
         et.alignment = ["fill", "fill"]; et.preferredSize = [280, 170]; et.minimumSize = [150, 60];
         tT.add("statictext", undefined, "*red*  !BIG white!  _outline_  #FLY letters#  plain = small");
 
         // ---- TAB 2 : Timing ----
         var tTi = tab("Timing");
-        var eWord = row(tTi, "Frames / word", gs("word", "6"));
-        var eChar = row(tTi, "Frames / letter", gs("char", "1"));
-        var ePop = row(tTi, "Word pop length", gs("pop", "3"));
-        var eHold = row(tTi, "Hold after scene", gs("hold", "14"));
-        var cMark = tTi.add("checkbox", undefined, "Sync words to markers");
-        cMark.value = gs("mark", "false") === "true";
+        var eWord = row(tTi, "Frames / word", "word", "6");
+        var eChar = row(tTi, "Frames / letter", "char", "1");
+        var ePop = row(tTi, "Word pop length", "pop", "3");
+        var eHold = row(tTi, "Hold after scene", "hold", "14");
+        var cMark = reg(tTi.add("checkbox", undefined, "Sync words to markers"), "mark", "false", "c");
         tTi.add("statictext", undefined, "(markers of selected layer, else comp markers)");
 
         // ---- TAB 3 : Look (size / color / font) ----
         var tL = tab("Look");
-        var eSmall = row(tL, "Small size % of H", gs("small", "6"));
-        var eRed = row(tL, "Red size % of H", gs("redp", "15"));
-        var eBig = row(tL, "Big white % of H", gs("big", "12"));
-        var eColor = row(tL, "Red color (hex)", gs("color", "#CC0000"), 80);
+        var eSmall = row(tL, "Small size % of H", "small", "6");
+        var eRed = row(tL, "Red size % of H", "redp", "15");
+        var eBig = row(tL, "Big white % of H", "big", "12");
+        var eColor = row(tL, "Red color (hex)", "color", "#CC0000", 80);
         function fontRow(label, k, def) {
             var g = tL.add("group"); g.alignChildren = ["left", "center"]; g.spacing = 4;
             g.add("statictext", undefined, label).preferredSize.width = 70;
-            var e = g.add("edittext", undefined, gs(k, def)); e.preferredSize.width = 150;
+            var e = reg(g.add("edittext", undefined, def), k, def, "e"); e.preferredSize.width = 150;
             var b = g.add("button", undefined, "Get"); b.preferredSize = [40, 22];
-            b.onClick = function () { var f = fontFromSelected(); if (f) { e.text = f; } };
+            b.onClick = function () { var f = fontFromSelected(); if (f) { e.text = f; onEdit(); } };
             return e;
         }
         var eFW = fontRow("Light font", "fw", "Arial-BoldMT");
         var eFH = fontRow("Heavy font", "fh", "Arial-Black");
+        // v5: text shadow controls
+        var cSh = reg(tL.add("checkbox", undefined, "Drop shadow on text"), "sh", "true", "c");
+        var eShC = row(tL, "Shadow color (hex)", "shC", "#000000", 80);
+        var eShO = row(tL, "Shadow opacity %", "shO", "35");
+        var eShDi = row(tL, "Shadow distance (px)", "shDi", "3");
+        var eShSo = row(tL, "Shadow softness (px)", "shSo", "18");
+        var eShAn = row(tL, "Shadow angle (deg)", "shAn", "135");
 
         // ---- TAB 4 : Layout ----
         var tLa = tab("Layout");
         var gV = tLa.add("group"); gV.alignChildren = ["left", "center"]; gV.spacing = 4;
         gV.add("statictext", undefined, "Block position").preferredSize.width = 120;
-        var dV = gV.add("dropdownlist", undefined, ["Center", "Upper", "Lower", "Random"]);
-        dV.selection = parseInt(gs("vpos", "0"), 10) || 0;
-        var eSpread = row(tLa, "Side spread %", gs("spread", "8"));
-        var eOverlap = row(tLa, "Big overlap %", gs("overlap", "18"));
-        var eArc = row(tLa, "Curve amount %", gs("arcAmt", "100"));
-        var eJit = row(tLa, "Jitter amount %", gs("jitAmt", "100"));
-        var cUnder = tLa.add("checkbox", undefined, "Text under selected layer (roto subject)");
-        cUnder.value = gs("under", "false") === "true";
+        var dV = reg(gV.add("dropdownlist", undefined, ["Center", "Upper", "Lower", "Random"]), "vpos", "0", "d");
+        var eSpread = row(tLa, "Side spread %", "spread", "8");
+        var eOverlap = row(tLa, "Big overlap %", "overlap", "18");
+        var eArc = row(tLa, "Curve amount %", "arcAmt", "100");
+        var eJit = row(tLa, "Jitter amount %", "jitAmt", "100");
+        var cUnder = reg(tLa.add("checkbox", undefined, "Text under selected layer (roto subject)"), "under", "false", "c");
 
         // ---- TAB 5 : Options ----
         var tO = tab("Options"); tO.alignChildren = ["left", "top"];
-        function cb(label, k, def) { var x = tO.add("checkbox", undefined, label); x.value = gs(k, def) === "true"; return x; }
+        function cb(label, k, def) { return reg(tO.add("checkbox", undefined, label), k, def, "c"); }
         var cArc = cb("Curved baseline on big words", "arc", "true");
         var cJit = cb("Random letter jitter", "jit", "true");
         var cGl = cb("Pixel glitch on some red words", "glitch", "true");
         var cDrift = cb("Slow push / drift (per scene)", "drift", "true");
         var cMB = cb("Motion blur", "mb", "true");
-        var cSh = cb("Soft drop shadow", "sh", "true");
         var cTr = cb("White flash transition between scenes", "trans", "false");
         var cTy = cb("Small words type letter by letter", "smallType", "true");
         var gTk = tO.add("group"); gTk.spacing = 4;
         gTk.add("statictext", undefined, "Overlap tracking").preferredSize.width = 100;
-        var eTk = gTk.add("edittext", undefined, gs("trackAmt", "120")); eTk.preferredSize.width = 45;
+        var eTk = reg(gTk.add("edittext", undefined, "120"), "trackAmt", "120", "e"); eTk.preferredSize.width = 45;
         gTk.add("statictext", undefined, "frames");
-        var eTkF = gTk.add("edittext", undefined, gs("trackF", "6")); eTkF.preferredSize.width = 35;
+        var eTkF = reg(gTk.add("edittext", undefined, "6"), "trackF", "6", "e"); eTkF.preferredSize.width = 35;
         var gFy = tO.add("group"); gFy.spacing = 4;
         gFy.add("statictext", undefined, "#fly# frames/letter").preferredSize.width = 100;
-        var eFyF = gFy.add("edittext", undefined, gs("flyF", "3")); eFyF.preferredSize.width = 35;
+        var eFyF = reg(gFy.add("edittext", undefined, "3"), "flyF", "3", "e"); eFyF.preferredSize.width = 35;
         gFy.add("statictext", undefined, "spread");
-        var eFyS = gFy.add("edittext", undefined, gs("flyS", "300")); eFyS.preferredSize.width = 45;
+        var eFyS = reg(gFy.add("edittext", undefined, "300"), "flyS", "300", "e"); eFyS.preferredSize.width = 45;
 
         // ---- TAB 6 : Flash (v2 white electric flash) ----
         var tF = tab("Flash");
-        function cbx(parent, label, k, def) { var x = parent.add("checkbox", undefined, label); x.value = gs(k, def) === "true"; return x; }
+        function cbx(parent, label, k, def) { return reg(parent.add("checkbox", undefined, label), k, def, "c"); }
         var cFl = cbx(tF, "White flash on red / outline letters", "flash", "true");
         var cFlB = cbx(tF, "Also flash BIG white words", "flashBig", "false");
         var cFlG = cbx(tF, "Glow burst with the flash", "flashGlow", "true");
-        var eFlF = row(tF, "Flash length (frames)", gs("flashF", "6"));
-        var eFlA = row(tF, "Flash strength %", gs("flashA", "100"));
-        var eFlS = row(tF, "Flash scale-up %", gs("flashS", "12"));
-        var eGl = row(tF, "Glow intensity", gs("glowA", "2.5"));
-        var eStk = row(tF, "Streak blur % of size", gs("streak", "25"));
+        var eFlF = row(tF, "Flash length (frames)", "flashF", "6");
+        var eFlA = row(tF, "Flash strength %", "flashA", "100");
+        var eFlS = row(tF, "Flash scale-up %", "flashS", "12");
+        var eGl = row(tF, "Glow intensity", "glowA", "2.5");
+        var eStk = row(tF, "Streak blur % of size", "streak", "25");
         var cGh = cbx(tF, "White outline ghost echo", "ghost", "true");
-        var eGhA = row(tF, "Ghost opacity %", gs("ghostA", "80"));
-        var eGhO = row(tF, "Ghost offset % of size", gs("ghostO", "10"));
+        var eGhA = row(tF, "Ghost opacity %", "ghostA", "80");
+        var eGhO = row(tF, "Ghost offset % of size", "ghostO", "10");
         var cPx = cbx(tF, "Pixel squares on red intro", "pixels", "true");
         var cPxA = cbx(tF, "...on every red word (else 1st only)", "pixAll", "false");
-        var ePxN = row(tF, "Pixel count / frames", gs("pixN", "14"), 40);
-        var ePxF = ePxN.parent.add("edittext", undefined, gs("pixF", "6")); ePxF.preferredSize.width = 35;
+        var ePxN = row(tF, "Pixel count / frames", "pixN", "14", 40);
+        var ePxF = reg(ePxN.parent.add("edittext", undefined, "6"), "pixF", "6", "e"); ePxF.preferredSize.width = 35;
 
         // ---- TAB 7 : Motion (v2 curved swing-in + front-back settle) ----
         var tM = tab("Motion");
@@ -1267,9 +1291,7 @@
         function dd(parent, label, items, k, def) {
             var g = parent.add("group"); g.alignChildren = ["left", "center"]; g.spacing = 4;
             g.add("statictext", undefined, label).preferredSize.width = 120;
-            var d = g.add("dropdownlist", undefined, items);
-            d.selection = parseInt(gs(k, def), 10) || 0;
-            return d;
+            return reg(g.add("dropdownlist", undefined, items), k, def, "d");
         }
         // v4: entry side (indices must match pickDir()). Per-line override: start a line with [L] [R] [T] [B]
         var dDir = dd(tM, "Comes from", ["Alternate L/R", "Left", "Right", "Random L/R", "Top", "Bottom",
@@ -1277,23 +1299,32 @@
         var cLd = cbx(tM, "Letters also slide in from that side", "letterDir", "true");
         tM.add("statictext", undefined, "Per line: start with [L] [R] [T] [B]  e.g. [T]*ever*");
         var dArc = dd(tM, "Curve", ["Rises from below", "Drops from above", "Random"], "arcDir", "0");
-        var eSwF = row(tM, "Swing length (frames)", gs("swF", "9"));
-        var eSwA = row(tM, "Swing angle (deg)", gs("swA", "40"));
-        var eSwR = row(tM, "Curve radius % of H", gs("swR", "55"));
-        var eSwS = row(tM, "Start scale %", gs("swS", "70"));
-        var eShP = row(tM, "Shake push % of size", gs("shP", "12"));
-        var eShD = row(tM, "Depth punch %", gs("shD", "10"));
-        var eShF = row(tM, "Shake speed (Hz)", gs("shF", "3.5"));
-        var eShK = row(tM, "Shake decay", gs("shK", "5.5"));
-        var eShR = row(tM, "Shake rotate (deg)", gs("shR", "3"));
+        var eSwF = row(tM, "Swing length (frames)", "swF", "9");
+        var eSwA = row(tM, "Swing angle (deg)", "swA", "40");
+        var eSwR = row(tM, "Curve radius % of H", "swR", "55");
+        var eSwS = row(tM, "Start scale %", "swS", "70");
+
+        // ---- TAB 7b : Shake (v5: smooth along-the-curve mode + the v4 recoil mode) ----
+        var tSk = tab("Shake");
+        // indices must match addMotion(): 0 = smooth along the arrival curve (v5), 1 = recoil + depth punch (v4)
+        var dShM = dd(tSk, "Shake style", ["Smooth along curve", "Recoil + depth (v4)"], "shMode", "0");
+        tSk.add("statictext", undefined, "Smooth: slides back/forward on the same curve, no bounce");
+        var ePaA = row(tSk, "Curve shake (deg)", "pathA", "5");
+        var ePaC = row(tSk, "Back-forth count", "pathC", "2");
+        var ePaL = row(tSk, "Shake length (frames)", "pathL", "22");
+        tSk.add("statictext", undefined, "---- Recoil + depth (v4) only ----");
+        var eShP = row(tSk, "Shake push % of size", "shP", "12");
+        var eShD = row(tSk, "Depth punch %", "shD", "10");
+        var eShF = row(tSk, "Shake speed (Hz)", "shF", "3.5");
+        var eShK = row(tSk, "Shake decay", "shK", "5.5");
+        var eShR = row(tSk, "Shake rotate (deg)", "shR", "3");
 
         // ---- TAB 8 : Outro (v4 exit styles incl. THANOS-SNAP DUST) ----
         var tX = tab("Outro");
         // indices must match buildBlock(): 0 none, 1 fade+shrink, 2 Thanos dust, 3 glitch-out, 4 fly-out
         var dEx = dd(tX, "Exit style", ["None (hard cut)", "Fade + shrink", "Thanos dust (ash)",
-                                        "Digital glitch-out", "Fly-out (entry dir)"], "exitStyle",
-                     gs("exit", "false") === "true" ? "1" : "2");
-        var eOutF = row(tX, "Outro length (frames)", gs("outF", "36"));
+                                        "Digital glitch-out", "Fly-out (entry dir)"], "exitStyle", "2");
+        var eOutF = row(tX, "Outro length (frames)", "outF", "36");
         var cOutW = cbx(tX, "Wait for outro before next scene", "outWait", "true");
         // indices must match windVec(): 0 R+up,1 R,2 L,3 up,4 L+up,5 R+down,6 back to entry side,7 random
         var dWind = dd(tX, "Wind blows", ["Right + up", "Right", "Left", "Up", "Left + up", "Right + down",
@@ -1301,28 +1332,34 @@
         // indices must match dustOrder(): 0 random,1 L>R,2 R>L,3 center out,4 upwind first
         var dOrd = dd(tX, "Dust order", ["Random (like the movie)", "Left to right", "Right to left",
                                          "Center outward", "Upwind side first"], "dustOrder", "0");
-        var eWindA = row(tX, "Wind strength %", gs("windA", "40"));
+        var eWindA = row(tX, "Wind strength %", "windA", "40");
         var cErode = cbx(tX, "Letters crumble (Turbulent + Scatter)", "erode", "true");
-        var eErodeA = row(tX, "Crumble amount %", gs("erodeA", "100"));
+        var eErodeA = row(tX, "Crumble amount %", "erodeA", "100");
         var cAsh = cbx(tX, "Ash flake particles", "ash", "true");
-        var eAshN = row(tX, "Flakes per line", gs("ashN", "80"));
-        var eAshL = row(tX, "Flake life (frames)", gs("ashL", "30"));
-        var eAshT = row(tX, "Flake swirl (px)", gs("ashT", "40"));
-        var eAshC = row(tX, "Ash color (hex)", gs("ashC", "#8C8782"), 80);
+        var eAshN = row(tX, "Flakes per line", "ashN", "80");
+        var eAshL = row(tX, "Flake life (frames)", "ashL", "30");
+        var eAshT = row(tX, "Flake swirl (px)", "ashT", "40");
+        var eAshC = row(tX, "Ash color (hex)", "ashC", "#8C8782", 80);
 
         // ---- TAB 9 : FX (v4 digital creative) ----
         var tFx = tab("FX");
         var cScr = cbx(tFx, "Decode / scramble letters (hacker)", "scramble", "false");
-        var eScrF = row(tFx, "Scramble frames / letter", gs("scrF", "4"));
+        var eScrF = row(tFx, "Scramble frames / letter", "scrF", "5");
+        var eScrA = row(tFx, "Scramble tint %", "scrA", "100");
+        var eScrC = row(tFx, "Scramble color (hex)", "scrC", "#38FF7A", 80);
         var cRgb = cbx(tFx, "RGB split (chromatic) glitch", "rgb", "false");
-        var eRgbD = row(tFx, "RGB burst length (s)", gs("rgbD", "0.4"));
-        var eRgbO = row(tFx, "RGB offset % of size", gs("rgbO", "6"));
-        var eRgbI = row(tFx, "Idle glitch chance %", gs("rgbI", "4"));
+        var eRgbD = row(tFx, "RGB burst length (s)", "rgbD", "0.5");
+        var eRgbO = row(tFx, "RGB offset % of size", "rgbO", "10");
+        var eRgbA = row(tFx, "RGB intensity %", "rgbA", "100");
+        var eRgbI = row(tFx, "Idle glitch chance %", "rgbI", "6");
         var cShine = cbx(tFx, "Shine wave over big words", "shine", "false");
-        var eShnD = row(tFx, "Shine sweep (s)", gs("shnD", "0.6"));
-        var eShnE = row(tFx, "Repeat every (s, 0=once)", gs("shnE", "0"));
+        var eShnD = row(tFx, "Shine sweep (s)", "shnD", "0.7");
+        var eShnA = row(tFx, "Shine intensity %", "shnA", "100");
+        var eShnW = row(tFx, "Shine band width", "shnW", "0.25");
+        var eShnE = row(tFx, "Repeat every (s, 0=once)", "shnE", "0");
         var cNeon = cbx(tFx, "Neon flicker on _outline_ words", "neon", "false");
-        var eNeoF = row(tFx, "Neon flicker frames", gs("neoF", "8"));
+        var eNeoF = row(tFx, "Neon flicker frames", "neoF", "12");
+        var eNeoA = row(tFx, "Neon glow %", "neoA", "100");
 
         tabs.selection = 0;
 
@@ -1330,8 +1367,75 @@
         var gb = p.add("group"); gb.alignment = ["fill", "bottom"]; gb.spacing = 4;
         var bGo = gb.add("button", undefined, "CREATE ANIMATION"); bGo.alignment = ["fill", "center"];
         var bSample = gb.add("button", undefined, "Sample"); bSample.preferredSize.width = 60;
+        var gb2 = p.add("group"); gb2.alignment = ["fill", "bottom"]; gb2.spacing = 4;
+        var bUndo = gb2.add("button", undefined, "Undo (Ctrl+Z)");
+        var bRedo = gb2.add("button", undefined, "Redo (Ctrl+Y)");
+        var bReset = gb2.add("button", undefined, "Reset to defaults");
 
-        bSample.onClick = function () { et.text = SAMPLE; tabs.selection = 0; };
+        /* ---- v5 UNDO / REDO ----
+           Why Ctrl+Z did nothing before: (1) changing a panel setting is not an AE action, so AE had nothing
+           to undo; (2) while a ScriptUI panel has keyboard focus, AE never receives Ctrl+Z.
+           Now the panel keeps its own history. Entries: {t:"ui", s:snapshot} or {t:"ae"} (a CREATE run).
+           Undo of an "ae" entry forwards to AE Edit > Undo (command 16); Redo uses Edit > Redo (2035).
+           With an empty history Ctrl+Z is forwarded to AE, so it behaves like the normal AE shortcut. */
+        var hist = [], redo = [], MAXH = 100;
+        function snap() { var o = {}, i; for (i = 0; i < REG.length; i++) { o[REG[i].k] = getV(REG[i]); } return o; }
+        function same(a, b) { for (var k in a) { if (a.hasOwnProperty(k) && a[k] !== b[k]) { return false; } } return true; }
+        function applySnap(o) {
+            busy = true;
+            try { for (var i = 0; i < REG.length; i++) { if (o.hasOwnProperty(REG[i].k)) { setV(REG[i], o[REG[i].k]); } } }
+            finally { busy = false; }
+        }
+        function saveAll() { for (var i = 0; i < REG.length; i++) { ss(REG[i].k, getV(REG[i])); } }
+        var cur = null;
+        function updBtns() {
+            try { bUndo.enabled = true; bRedo.enabled = redo.length > 0; } catch (e) {}
+        }
+        function onEdit() {
+            if (busy) { return; }
+            var n = snap();
+            if (cur && same(n, cur)) { return; }
+            hist.push({ t: "ui", s: cur }); if (hist.length > MAXH) { hist.shift(); }
+            cur = n; redo = []; saveAll(); updBtns();
+        }
+        function aeCmd(id) { try { app.executeCommand(id); } catch (e) {} }
+        function doUndo() {
+            onEdit();   // commit a field that was typed in but not yet confirmed
+            if (!hist.length) { aeCmd(16); return; }
+            var h = hist.pop();
+            if (h.t === "ae") { aeCmd(16); redo.push(h); }
+            else { redo.push({ t: "ui", s: cur }); cur = h.s; applySnap(cur); saveAll(); }
+            updBtns();
+        }
+        function doRedo() {
+            if (!redo.length) { aeCmd(2035); return; }
+            var h = redo.pop();
+            if (h.t === "ae") { aeCmd(2035); hist.push(h); }
+            else { hist.push({ t: "ui", s: cur }); cur = h.s; applySnap(cur); saveAll(); }
+            updBtns();
+        }
+        bUndo.onClick = doUndo;
+        bRedo.onClick = doRedo;
+        bReset.onClick = function () {
+            if (!confirm("Reset ALL settings to the built-in defaults?\n(Your text is kept. Undo restores the old settings.)")) { return; }
+            var d = {}, i;
+            for (i = 0; i < REG.length; i++) { if (!REG[i].keep) { d[REG[i].k] = REG[i].d; } }
+            onEdit();
+            hist.push({ t: "ui", s: cur }); redo = [];
+            applySnap(d); cur = snap(); saveAll(); updBtns();
+        };
+        // keyboard: Ctrl/Cmd+Z = undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y = redo (works while the panel has focus)
+        try {
+            p.addEventListener("keydown", function (ev) {
+                var mod = ev.ctrlKey || ev.metaKey, k = String(ev.keyName || "").toUpperCase();
+                if (!mod) { return; }
+                if (k === "Z") { if (ev.shiftKey) { doRedo(); } else { doUndo(); } try { ev.preventDefault(); } catch (e1) {} }
+                else if (k === "Y") { doRedo(); try { ev.preventDefault(); } catch (e2) {} }
+            });
+        } catch (eK) {}
+        busy = false; cur = snap(); updBtns();
+
+        bSample.onClick = function () { et.text = SAMPLE; tabs.selection = 0; onEdit(); };
 
         bGo.onClick = function () {
             var S = {
@@ -1368,35 +1472,26 @@
                 pixels: cPx.value, pixAll: cPxA.value, pixCount: Math.max(1, num(ePxN.text, 14)), pixFrames: Math.max(1, num(ePxF.text, 6)),
                 transition: cTr.value, smallType: cTy.value, trackAmt: num(eTk.text, 120), trackFrames: Math.max(1, num(eTkF.text, 6)),
                 flyFrames: Math.max(1, num(eFyF.text, 3)), flySpread: num(eFyS.text, 300), tightFrames: 8,
-                under: cUnder.value
+                under: cUnder.value,
+                // v5
+                shakeMode: dShM.selection ? dShM.selection.index : 0, pathAmp: num(ePaA.text, 5),
+                pathCycles: Math.max(0.5, num(ePaC.text, 2)), pathFrames: Math.max(2, num(ePaL.text, 22)),
+                shColor: hexToRGB(eShC.text), shOpacity: num(eShO.text, 35), shDist: num(eShDi.text, 3),
+                shSoft: num(eShSo.text, 18), shAngle: num(eShAn.text, 135),
+                scrAmt: num(eScrA.text, 100), scrColor: hexToRGB(eScrC.text), rgbAmt: num(eRgbA.text, 100),
+                shineAmt: num(eShnA.text, 100), shineWidth: Math.max(0.05, num(eShnW.text, 0.25)), neonAmt: num(eNeoA.text, 100)
             };
-            ss("shR", eShR.text); ss("streak", eStk.text); ss("ghost", cGh.value); ss("ghostA", eGhA.text);
-            ss("ghostO", eGhO.text); ss("pixels", cPx.value); ss("pixAll", cPxA.value); ss("pixN", ePxN.text);
-            ss("pixF", ePxF.text); ss("trans", cTr.value); ss("smallType", cTy.value); ss("trackAmt", eTk.text);
-            ss("trackF", eTkF.text); ss("flyF", eFyF.text); ss("flyS", eFyS.text); ss("under", cUnder.value);
-            ss("flash", cFl.value); ss("flashBig", cFlB.value); ss("flashGlow", cFlG.value); ss("flashF", eFlF.text);
-            ss("flashA", eFlA.text); ss("flashS", eFlS.text); ss("glowA", eGl.text); ss("swing", cSw.value);
-            ss("shake", cSk.value); ss("motionSmall", cMs.value); ss("swDir", S.swingDir); ss("arcDir", S.arcDir);
-            ss("swF", eSwF.text); ss("swA", eSwA.text); ss("swR", eSwR.text); ss("swS", eSwS.text);
-            ss("shP", eShP.text); ss("shD", eShD.text); ss("shF", eShF.text); ss("shK", eShK.text);
-            ss("text", et.text); ss("word", eWord.text); ss("char", eChar.text); ss("pop", ePop.text);
-            ss("hold", eHold.text); ss("mark", cMark.value); ss("small", eSmall.text); ss("redp", eRed.text);
-            ss("big", eBig.text); ss("color", eColor.text); ss("fw", eFW.text); ss("fh", eFH.text);
-            ss("vpos", S.vpos); ss("spread", eSpread.text); ss("overlap", eOverlap.text); ss("arcAmt", eArc.text);
-            ss("jitAmt", eJit.text); ss("arc", cArc.value); ss("jit", cJit.value); ss("glitch", cGl.value);
-            ss("drift", cDrift.value); ss("mb", cMB.value); ss("sh", cSh.value);
-            ss("exitStyle", S.exitStyle); ss("outF", eOutF.text); ss("outWait", cOutW.value); ss("windDir", S.windDir);
-            ss("dustOrder", S.dustOrder); ss("windA", eWindA.text); ss("erode", cErode.value); ss("erodeA", eErodeA.text);
-            ss("ash", cAsh.value); ss("ashN", eAshN.text); ss("ashL", eAshL.text); ss("ashT", eAshT.text);
-            ss("ashC", eAshC.text); ss("letterDir", cLd.value); ss("scramble", cScr.value); ss("scrF", eScrF.text);
-            ss("rgb", cRgb.value); ss("rgbD", eRgbD.text); ss("rgbO", eRgbO.text); ss("rgbI", eRgbI.text);
-            ss("shine", cShine.value); ss("shnD", eShnD.text); ss("shnE", eShnE.text); ss("neon", cNeon.value);
-            ss("neoF", eNeoF.text);
+            onEdit(); saveAll();
 
+            // one AE undo group per CREATE, always closed (finally) -> one Ctrl+Z removes the whole build
+            var built = false;
             app.beginUndoGroup(SCRIPT);
-            try { run(S, et.text); }
-            catch (err) { alert("Error: " + err.toString() + (err.line ? " (line " + err.line + ")" : "")); }
-            app.endUndoGroup();
+            try { built = run(S, et.text) === true; }
+            catch (err) { alert("Error: " + err.toString() + (err.line ? " (line " + err.line + ")" : "")); built = true; }
+            finally { app.endUndoGroup(); }
+            if (built) { hist.push({ t: "ae" }); redo = []; updBtns(); }
+            // give keyboard focus back to the comp viewer so AE's own Ctrl+Z works right away
+            try { var ac = app.project.activeItem; if (ac && ac instanceof CompItem) { ac.openInViewer(); } } catch (eV) {}
         };
 
         p.onResizing = p.onResize = function () { this.layout.resize(); };
