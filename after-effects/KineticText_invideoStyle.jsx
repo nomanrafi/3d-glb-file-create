@@ -374,67 +374,78 @@
         return null;
     }
 
-    /* ---------------- UI ---------------- */
+    /* ---------------- UI ----------------
+       Layout fix: the old single long column (with a fake scrollbar) did not scroll in AE,
+       so lower controls were unreachable. Controls are now split into TABS, so every tab is
+       short and fits in a small docked panel. CREATE button is always visible at the bottom. */
     function buildUI(thisObj) {
         var p = (thisObj instanceof Panel) ? thisObj : new Window("palette", SCRIPT, undefined, { resizeable: true });
-        p.orientation = "column"; p.alignChildren = ["fill", "top"]; p.spacing = 5; p.margins = 8;
+        p.orientation = "column"; p.alignChildren = ["fill", "top"]; p.spacing = 4; p.margins = 6;
 
-        // ---- scrollable area: [ viewport | scrollbar ] ; CREATE button stays pinned at the bottom ----
-        var body = p.add("group"); body.orientation = "row"; body.alignment = ["fill", "fill"];
-        body.alignChildren = ["fill", "fill"]; body.spacing = 2; body.margins = 0;
-        var view = body.add("group"); view.alignment = ["fill", "fill"]; view.margins = 0;
-        view.orientation = "stack"; view.alignChildren = ["left", "top"];
-        view.preferredSize = [350, 420]; view.minimumSize = [200, 80];
-        var c = view.add("group"); c.orientation = "column"; c.alignChildren = ["fill", "top"];
-        c.alignment = ["left", "top"]; c.spacing = 5; c.margins = [0, 0, 4, 0];
-        var sb = body.add("scrollbar", undefined, 0, 0, 100); sb.alignment = ["right", "fill"];
-        sb.preferredSize.width = 16; sb.stepdelta = 30;
+        var tabs = p.add("tabbedpanel");
+        tabs.alignment = ["fill", "fill"]; tabs.alignChildren = ["fill", "top"];
+        tabs.preferredSize = [320, 300]; tabs.minimumSize = [220, 120];
 
-        c.add("statictext", undefined, "Paste text  (1 line = 1 layer, blank line = new scene)");
-        var et = c.add("edittext", undefined, gs("text", SAMPLE), { multiline: true, scrolling: true, wantReturn: true });
-        et.preferredSize = [330, 150];
-        var hint = c.add("statictext", undefined, "*red*   !BIG white!   _outline_   plain = small white", { multiline: true });
-        hint.preferredSize.height = 18;
-
+        function tab(name) {
+            var t = tabs.add("tab", undefined, name);
+            t.orientation = "column"; t.alignChildren = ["fill", "top"]; t.spacing = 4; t.margins = [6, 8, 6, 6];
+            return t;
+        }
         function row(parent, label, def, w) {
-            var g = parent.add("group"); g.alignChildren = ["left", "center"];
-            var s = g.add("statictext", undefined, label); s.preferredSize.width = 110;
+            var g = parent.add("group"); g.alignChildren = ["left", "center"]; g.spacing = 4;
+            var s = g.add("statictext", undefined, label); s.preferredSize.width = 120;
             var e = g.add("edittext", undefined, def); e.preferredSize.width = w || 60;
             return e;
         }
 
-        var tp = c.add("panel", undefined, "Timing (frames)"); tp.alignChildren = ["fill", "top"];
-        var eWord = row(tp, "Frames / word", gs("word", "6"));
-        var eChar = row(tp, "Frames / letter", gs("char", "1"));
-        var ePop = row(tp, "Word pop length", gs("pop", "3"));
-        var eHold = row(tp, "Hold after scene", gs("hold", "14"));
-        var cMark = tp.add("checkbox", undefined, "Sync words to markers (selected layer / comp)");
-        cMark.value = gs("mark", "false") === "true";
+        // ---- TAB 1 : Text ----
+        var tT = tab("Text");
+        tT.add("statictext", undefined, "1 line = 1 layer, blank line = new scene");
+        var et = tT.add("edittext", undefined, gs("text", SAMPLE), { multiline: true, scrolling: true, wantReturn: true });
+        et.alignment = ["fill", "fill"]; et.preferredSize = [280, 170]; et.minimumSize = [150, 60];
+        tT.add("statictext", undefined, "*red*   !BIG white!   _outline_   plain = small");
 
-        var lp = c.add("panel", undefined, "Look"); lp.alignChildren = ["fill", "top"];
-        var eSmall = row(lp, "Small size % of H", gs("small", "6"));
-        var eRed = row(lp, "Red size % of H", gs("redp", "15"));
-        var eBig = row(lp, "Big white % of H", gs("big", "12"));
-        var eColor = row(lp, "Red color", gs("color", "#CC0000"), 80);
-        var gF1 = lp.add("group");
-        gF1.add("statictext", undefined, "Light font").preferredSize.width = 70;
-        var eFW = gF1.add("edittext", undefined, gs("fw", "Arial-BoldMT")); eFW.preferredSize.width = 160;
-        var bFW = gF1.add("button", undefined, "Get"); bFW.preferredSize.width = 40;
-        var gF2 = lp.add("group");
-        gF2.add("statictext", undefined, "Heavy font").preferredSize.width = 70;
-        var eFH = gF2.add("edittext", undefined, gs("fh", "Arial-Black")); eFH.preferredSize.width = 160;
-        var bFH = gF2.add("button", undefined, "Get"); bFH.preferredSize.width = 40;
-        var gV = lp.add("group");
-        gV.add("statictext", undefined, "Block position").preferredSize.width = 110;
+        // ---- TAB 2 : Timing ----
+        var tTi = tab("Timing");
+        var eWord = row(tTi, "Frames / word", gs("word", "6"));
+        var eChar = row(tTi, "Frames / letter", gs("char", "1"));
+        var ePop = row(tTi, "Word pop length", gs("pop", "3"));
+        var eHold = row(tTi, "Hold after scene", gs("hold", "14"));
+        var cMark = tTi.add("checkbox", undefined, "Sync words to markers");
+        cMark.value = gs("mark", "false") === "true";
+        tTi.add("statictext", undefined, "(markers of selected layer, else comp markers)");
+
+        // ---- TAB 3 : Look (size / color / font) ----
+        var tL = tab("Look");
+        var eSmall = row(tL, "Small size % of H", gs("small", "6"));
+        var eRed = row(tL, "Red size % of H", gs("redp", "15"));
+        var eBig = row(tL, "Big white % of H", gs("big", "12"));
+        var eColor = row(tL, "Red color (hex)", gs("color", "#CC0000"), 80);
+        function fontRow(label, k, def) {
+            var g = tL.add("group"); g.alignChildren = ["left", "center"]; g.spacing = 4;
+            g.add("statictext", undefined, label).preferredSize.width = 70;
+            var e = g.add("edittext", undefined, gs(k, def)); e.preferredSize.width = 150;
+            var b = g.add("button", undefined, "Get"); b.preferredSize = [40, 22];
+            b.onClick = function () { var f = fontFromSelected(); if (f) { e.text = f; } };
+            return e;
+        }
+        var eFW = fontRow("Light font", "fw", "Arial-BoldMT");
+        var eFH = fontRow("Heavy font", "fh", "Arial-Black");
+
+        // ---- TAB 4 : Layout ----
+        var tLa = tab("Layout");
+        var gV = tLa.add("group"); gV.alignChildren = ["left", "center"]; gV.spacing = 4;
+        gV.add("statictext", undefined, "Block position").preferredSize.width = 120;
         var dV = gV.add("dropdownlist", undefined, ["Center", "Upper", "Lower", "Random"]);
         dV.selection = parseInt(gs("vpos", "0"), 10) || 0;
-        var eSpread = row(lp, "Side spread %", gs("spread", "8"));
-        var eOverlap = row(lp, "Big overlap %", gs("overlap", "18"));
-        var eArc = row(lp, "Curve amount %", gs("arcAmt", "100"));
-        var eJit = row(lp, "Jitter amount %", gs("jitAmt", "100"));
+        var eSpread = row(tLa, "Side spread %", gs("spread", "8"));
+        var eOverlap = row(tLa, "Big overlap %", gs("overlap", "18"));
+        var eArc = row(tLa, "Curve amount %", gs("arcAmt", "100"));
+        var eJit = row(tLa, "Jitter amount %", gs("jitAmt", "100"));
 
-        var op = c.add("panel", undefined, "Options"); op.alignChildren = ["left", "top"]; op.orientation = "column";
-        function cb(label, k, def) { var c = op.add("checkbox", undefined, label); c.value = gs(k, def) === "true"; return c; }
+        // ---- TAB 5 : Options ----
+        var tO = tab("Options"); tO.alignChildren = ["left", "top"];
+        function cb(label, k, def) { var x = tO.add("checkbox", undefined, label); x.value = gs(k, def) === "true"; return x; }
         var cArc = cb("Curved baseline on big words", "arc", "true");
         var cJit = cb("Random letter jitter", "jit", "true");
         var cGl = cb("Pixel glitch on some red words", "glitch", "true");
@@ -443,13 +454,14 @@
         var cSh = cb("Soft drop shadow", "sh", "true");
         var cEx = cb("Exit animation (else hard cut)", "exit", "false");
 
-        var gb = p.add("group"); gb.alignment = ["fill", "bottom"];
+        tabs.selection = 0;
+
+        // ---- bottom buttons (always visible) ----
+        var gb = p.add("group"); gb.alignment = ["fill", "bottom"]; gb.spacing = 4;
         var bGo = gb.add("button", undefined, "CREATE ANIMATION"); bGo.alignment = ["fill", "center"];
         var bSample = gb.add("button", undefined, "Sample"); bSample.preferredSize.width = 60;
 
-        bFW.onClick = function () { var f = fontFromSelected(); if (f) { eFW.text = f; } };
-        bFH.onClick = function () { var f = fontFromSelected(); if (f) { eFH.text = f; } };
-        bSample.onClick = function () { et.text = SAMPLE; };
+        bSample.onClick = function () { et.text = SAMPLE; tabs.selection = 0; };
 
         bGo.onClick = function () {
             var S = {
@@ -475,44 +487,10 @@
             app.endUndoGroup();
         };
 
-        var contentH = 0;
-        function scrollTo(v) {
-            var mx = Math.max(0, contentH - view.size.height);
-            v = Math.max(0, Math.min(mx, Math.round(v)));
-            c.location = [0, -v];
-            return v;
-        }
-        function measure() {
-            var h = (c.preferredSize && c.preferredSize.height > 0) ? c.preferredSize.height : 0;
-            for (var i = 0; i < c.children.length; i++) {
-                var bb = c.children[i].bounds;
-                if (bb && bb[3] + 8 > h) { h = bb[3] + 8; }
-            }
-            return h;
-        }
-        function updateScroll() {
-            try {
-                var vw = view.size.width, vh = view.size.height;
-                c.layout.layout(true);
-                contentH = measure();
-                c.size = [vw, contentH];
-                c.layout.layout(true);
-                contentH = Math.max(contentH, measure());
-                var mx = Math.max(0, contentH - vh);
-                sb.maxvalue = mx > 0 ? mx : 1;
-                sb.jumpdelta = Math.max(20, vh - 40);
-                sb.enabled = mx > 0;
-                if (sb.value > mx) { sb.value = mx; }
-                sb.value = scrollTo(sb.value);
-            } catch (e) {}
-        }
-        sb.onChanging = sb.onChange = function () { scrollTo(this.value); };
-
-        p.onResizing = p.onResize = function () { this.layout.resize(); updateScroll(); };
+        p.onResizing = p.onResize = function () { this.layout.resize(); };
         p.layout.layout(true);
-        c.layout.layout(true);
-        updateScroll();
-        if (p instanceof Window) { p.center(); p.show(); updateScroll(); }
+        p.layout.resize();
+        if (p instanceof Window) { p.center(); p.show(); }
         return p;
     }
 
