@@ -1,15 +1,23 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: DONE (TASK 6 = v6.2 gap fixes done; code-level tests only, NOT run inside After Effects)
-- Current: all of T6.1-T6.4 done. T5.3 docs also covered by the v6.1/v6.2 README section.
-- Last action: Session #19 applied scripts/patch_v62.py (CC Particle World engine, keep-line-breaks randomize,
-  visual curve gallery), version string -> v6.2, tests + docs.
-- NEXT ACTION: wait for user feedback from a real AE run. Open TODO(agent): CC Particle World "Particle Type" index 8
-  (assumed Faded Sphere) and CC unit scaling in addCCParticles() need verification inside AE.
+- Overall: DONE (v6.3; code-level tests only, NOT run inside After Effects)
+- Current: TASK 7 (Session #20) done: fixed CC Particle World Particle Type index (8 = Motion Square -> 4 = Faded Sphere).
+- Last action: Session #20 edited after-effects/KineticText_invideoStyle.jsx addCCParticles() (grp "Particle Type" 4),
+  version string -> v6.3, all 5 test scripts PASS, docs updated.
+- NEXT ACTION: wait for user feedback from a real AE run. Still unverified in AE: CC Particle World size/radius unit
+  scaling in addCCParticles() (assumes 1 world unit ~ comp width). If dust looks too big/small, scale Birth Size there.
 - Checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`, `node scripts/test_expressions.js`,
   `node scripts/smoke_curves.js`, `node scripts/test_ui_mock.js`, `node scripts/test_multicurve.js`, `node scripts/test_ccdust.js`
-- Last updated: 2026-12-01 17:30 (Asia/Dhaka) by Session #19
+- Last updated: 2026-12-01 17:40 (Asia/Dhaka) by Session #20
+
+## TASK 7 (Session #20, user's exact words)
+"Ager agent kototuku kaj korechilo tar akta screenshot diyesi. Complete koro" (screenshot = Session #19 final summary,
+open items: CC Particle World Particle Type guess; arrows inside number box / mouse wheel = ScriptUI limits).
+- [x] T7.1 Verified CC Particle World Particle Type menu order (CycoreFX HD manual + good-elephant.co.jp list):
+       1 Line, 2 Star, 3 Shaded Sphere, 4 Faded Sphere, 5 Darken & Faded Sphere, 6 Bubble, 7 Motion Polygon, 8 Motion Square.
+       v6.2 used 8 (squares) -> fixed to 4. v6.3.
+- [x] T7.2 tests PASS, docs + notes. Not fixable: arrows inside edittext, mouse wheel (ScriptUI limits).
 
 ## TASK 6)
 - Current: T5.2 done (per-word Random curves wired + tested). Exact TASK 5 wording was NOT saved by session #16.
@@ -243,3 +251,4 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 ## How to use the result
 See README.md. Install after-effects/KineticText_invideoStyle.jsx as a ScriptUI panel; Flash + Motion tabs control the new effects.
 - Session #17: resumed at T5.2 (task text missing); wired per-word Random curves, fixed per-char T array bug, test_multicurve.js.
+- Session #20: resumed (TASK 7). Fixed CC Particle World Particle Type 8 -> 4 (Faded Sphere), v6.3. DONE.

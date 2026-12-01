@@ -56,3 +56,6 @@ cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.j
 node scripts/test_expressions.js
 node scripts/test_ui_mock.js   # mock ScriptUI: panel build, undo/redo, reset
 ```
+
+## v6.3 fix
+- CC Particle World dust now uses Particle Type "Faded Sphere" (soft round ash grains). v6.2 picked "Motion Square" by mistake.

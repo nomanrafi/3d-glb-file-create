@@ -54,7 +54,7 @@
 
 (function KineticTextPanel(thisObj) {
 
-    var SCRIPT = "Kinetic Text (invideo style) v6.2";
+    var SCRIPT = "Kinetic Text (invideo style) v6.3";
     var KEY = "KineticTextInvideo_v1";   // kept so saved settings survive the v3 update
     var SAMPLE = "Have you\r*ever*\rfilmed\r*something*\rbut...\r\rthis\r*shot*\rwas\r!perfect,!\r\rYou get the\r*same*\r!face,!\r!voice!\rand the same\r*motion.*";
 
@@ -1179,8 +1179,9 @@
             try { fx.property("Physics").property("Gravity Vector").property("Gravity X").setValue(wind[0]); } catch (eG) {}
             try { fx.property("Physics").property("Gravity Vector").property("Gravity Y").setValue(wind[1] - 0.3); } catch (eG2) {}
             var avg = ((S.dustSizeMin || 1) + (S.dustSizeMax || 4)) / 2, rel = (S.dustSizeMax || 4) / Math.max(0.3, S.dustSizeMin || 1);
-            // TODO(agent): Particle Type index 8 assumed "Faded Sphere" in the CC menu - verify in AE.
-            grp("Particle", "Particle Type", 8);
+            // v6.3: Particle Type popup is 1-based: 1 Line, 2 Star, 3 Shaded Sphere, 4 Faded Sphere, 5 Darken & Faded,
+            // 6 Bubble, 7 Motion Polygon, 8 Motion Square ... (CycoreFX manual). v6.2 used 8 = squares by mistake.
+            grp("Particle", "Particle Type", 4);   // Faded Sphere = soft round ash grain
             grp("Particle", "Birth Size", Math.max(0.002, avg / W * 2.5)); grp("Particle", "Death Size", Math.max(0.001, avg / W * 1.2));
             grp("Particle", "Size Variation", Math.min(100, 20 * rel)); grp("Particle", "Max Opacity", 85);
             var col = line.style === "big" ? [1, 1, 1] : S.red;

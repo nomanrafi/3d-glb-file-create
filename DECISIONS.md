@@ -47,3 +47,9 @@ Bug fixed: "var T=[" + arrStr(..) + "]" produced [[...]] (arrStr already wraps i
 - Keep line breaks: opt-in checkbox (default off = old 2-3 words per scene behaviour).
 - Curve gallery: custom-drawn ScriptUI groups with mousedown -> dCv.selection (dropdown items cannot hold images).
 - Not fixable: buttons inside edittext; mousewheel events (host-dependent).
+
+### v6.3 CC Particle World particle type (Session #20)
+Decision: Particle Type = 4 (Faded Sphere).
+Why: AE popup values are 1-based; CycoreFX manual order is Line, Star, Shaded Sphere, Faded Sphere, ... index 8 is
+Motion Square (hard squares, not ash). Faded Sphere gives soft round grains.
+Revisit if: a CycoreFX update reorders the menu (check in AE: Effect Controls > CC Particle World > Particle > Particle Type).

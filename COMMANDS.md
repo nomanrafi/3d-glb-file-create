@@ -58,3 +58,8 @@ Result: SUCCESS
 - python3 scripts/patch_v62.py -> patched OK; node --check OK; 62 expr / smoke / UI mock / 15 multicurve PASS
 - Added v6.2 cases to scripts/test_ui_mock.js (keep lines, gallery 18 tiles, engine dropdown) -> PASS
 - node scripts/test_ccdust.js (new, mock AE) -> 6/6 PASS
+
+### Session #20
+- Configured git credentials (token hidden); cloned repo. SUCCESS
+- node --check + 5 test scripts: all PASS (baseline)
+- python3 inline patch: Particle Type 8 -> 4, version v6.3; node --check OK; 5 test scripts PASS

@@ -76,7 +76,7 @@ rep("""    /* v4: Digital glitch-out exit:""",
             try { fx.property("Physics").property("Gravity Vector").property("Gravity X").setValue(wind[0]); } catch (eG) {}
             try { fx.property("Physics").property("Gravity Vector").property("Gravity Y").setValue(wind[1] - 0.3); } catch (eG2) {}
             var avg = ((S.dustSizeMin || 1) + (S.dustSizeMax || 4)) / 2, rel = (S.dustSizeMax || 4) / Math.max(0.3, S.dustSizeMin || 1);
-            // TODO(agent): Particle Type index 8 assumed "Faded Sphere" in the CC menu - verify in AE.
+            // (fixed in v6.3: Particle Type 4 = Faded Sphere, see main jsx)
             grp("Particle", "Particle Type", 8);
             grp("Particle", "Birth Size", Math.max(0.002, avg / W * 2.5)); grp("Particle", "Death Size", Math.max(0.001, avg / W * 1.2));
             grp("Particle", "Size Variation", Math.min(100, 20 * rel)); grp("Particle", "Max Opacity", 85);
