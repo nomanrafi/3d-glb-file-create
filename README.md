@@ -30,6 +30,18 @@ Per-line entry side (v4): start a line with `[L]` `[R]` `[T]` `[B]`, e.g. `[T]*e
 - **Text shadow controls** (Look tab): on/off, colour, opacity, distance, softness, angle.
 - **Stronger FX** with intensity controls: scramble tint, RGB split, shine glow, neon hum.
 
+## New in v6
+- **Curve tab**: 16+ curve shapes (arc, S-curves, wave, valley, quarter circles, hooks, diagonal eases...) with a live
+  preview, "Random (different per word)", flip, travel length, bend. Per-line tags `[C3]` (shape 3) / `[CR]` (random).
+- **What travels**: whole word OR each character follows the curve (staggered); along-curve back/forth shake
+  (no up/down bounce), shake target = each character or whole word.
+- **Thanos dust**: particle size min/max (px) + intensity %. (Uses denser shape-layer grains; no plugin needed.)
+- **Panel-only Undo/Redo**: only undoes panel settings, never removes created layers (no AE Edit>Undo).
+- **Colour swatches** next to every hex field (click = colour picker).
+- **Number spinners**: up/down buttons, Up/Down keys (Shift = x10), mouse wheel where AE supports it.
+- **Tag helper** under the main text box: type a word -> "Add to box" inserts it with marks at the cursor.
+- **Random script box**: paste a whole script -> every word gets a random text type.
+
 ## Checks (no AE needed)
 ```
 cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js

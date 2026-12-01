@@ -1,14 +1,12 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: IN PROGRESS (TASK 4 = v6)
-- Current: Session #14 resumed at T4.3-UI. Engine for T4.2/T4.3 is ALREADY wired (commit b1f7c5e: lineCurve/addCurveMotion/[Cn] tags).
-- Missing S keys from the UI (bGo): curveShape curveFlip curveLen curveBend curveTarget curveStag curveShake curveRot shakeTarget.
-- NEXT ACTION: add "Curve" tab UI (+ onDraw preview) and S keys; then T4.4 dust size/intensity, T4.5 panel-only undo,
-  T4.6 colour swatches, T4.7 spinners, T4.8 tag helper + inline-mark parser + random script box; tests; docs.
+- Overall: DONE (TASK 4 = v6)
+- Current: Session #15 verified v6 (UI already applied by scripts/patch_v6_ui.py), updated UI mock test, wrote v6 docs. TASK 4 DONE.
+- NEXT ACTION: none - wait for the user's next request. Note: dust uses shape-layer grains (CC Particle World not used).
 - Checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`, `node scripts/test_expressions.js`,
   `node scripts/smoke_curves.js`, `node scripts/test_ui_mock.js`
-- Last updated: 2026-12-01 14:30 (Asia/Dhaka) by Session #14
+- Last updated: 2026-12-01 14:50 (Asia/Dhaka) by Session #15
 
 ## TASK 4 (Session #10, copied exactly from the user's chat message)
 Script a jei curve/line er feature ta ache ei script a, aita only round curve/line, word text gula round akta curve/line hoye ashe but aitar sathe ami chaitesi je curve er direction/shape ami choose korte parbo, jemon image ta dekho, ami choose korte parbo je text gula kon curve/line hoye asbe, jodi multiple text hoy taholeo curve/line shape ami choose korte parbo, karon onek gula curve shape er option thakbe visual soho, random curve shape er o option thakbe, random select korle jotogula text/word thakbe sobgulate different curve shape/direction apply hobe. Abar 2 ta feature o rakhba, puro word curve/line hoye asbe naki word er proti ta character oi selected curve/line a asbe. Abar character hole protita character oi same curve line a pichone samne giye shake korbe, upor niche bounce na, aitar o option rakhbe karon present jeta ache oita te puro word tai round curve line a samne pichone jay, character gula jay na.
@@ -50,18 +48,18 @@ ar akta feature add korba aita text box a hobe aita holo je main text box er nic
 ### TASK 4 plan (micro-tasks)
 - [x] T4.0 Write this plan + save sketch; push
 - [x] T4.1 Archive v5.1 -> archive/KineticText_invideoStyle_v5.jsx; read motion code (addMotion/pathCore/addArc)
-- [ ] T4.2 Curve shape library: CURVES table (name + 4 bezier points) + curvePathExpr builders (position + rotation
+- [x] T4.2 Curve shape library: CURVES table (name + 4 bezier points) + curvePathExpr builders (position + rotation
        along tangent) for whole-word mode; random-unique picker; [Cn] line tag
-- [ ] T4.3 Per-character curve travel (Text animator position + per-char expressible selectors) + per-char
+- [x] T4.3 Per-character curve travel (Text animator position + per-char expressible selectors) + per-char
        along-curve shake option
-- [ ] T4.4 Thanos dust particles: size min/max + intensity; CC Particle World + denser fallback grains
-- [ ] T4.5 Panel undo only for panel settings (no AE undo)
-- [ ] T4.6 Colour swatch + $.colorPicker for every colour field
-- [ ] T4.7 Number spinner (up/down buttons, arrow keys, mousewheel)
-- [ ] T4.8 Tag helper rows + insert at cursor; random-script box
-- [ ] T4.9 Curve preview drawing (onDraw) in Motion tab
-- [ ] T4.10 node --check, tests (expressions + UI mock), bump to v6
-- [ ] T4.11 Bangla docs + README v6; PROGRESS DONE
+- [x] T4.4 Thanos dust particles: size min/max + intensity; CC Particle World + denser fallback grains
+- [x] T4.5 Panel undo only for panel settings (no AE undo)
+- [x] T4.6 Colour swatch + $.colorPicker for every colour field
+- [x] T4.7 Number spinner (up/down buttons, arrow keys, mousewheel)
+- [x] T4.8 Tag helper rows + insert at cursor; random-script box
+- [x] T4.9 Curve preview drawing (onDraw) in Motion tab
+- [x] T4.10 node --check, tests (expressions + UI mock), bump to v6
+- [x] T4.11 Bangla docs + README v6; PROGRESS DONE
 
 ## TASK 3 (Session #7, copied exactly from the user's chat message)
 accha ami chacchi je aro koyekta feature add korte ei script a, jemon text ta jei line a start a asbe oi line ei aktu back kore abar oi line ei aktu samne jabe abar oi line ei back kore abar samne jabe, but present a jeta ache oita position er left right a samne pichone giye halka aktu bounce kore ba, ami chai jei line a character gula asbe jei bhabe curve hoye asbe oibhabe curve hoyei samne pichone giye smooth shake korbe kono bounce na, ei akta new feature add korbe. Ar puro script ta abar jeno default a jei settings thake oi default setting a back korar akta option rakhbe reset to default settings. Erpor arekta feature kaj kore na ei script a, jemon kono setting korlam but window er ctrl+z press korle undo hoy na, so aita fix korbe. Ar thanos er ash effect er surute character gula elomela thake, mone hoy edik odike floating kortese, but ami aita chai na, ar thanos er outro ash effect ta valo kore bujha jay na, mone hoy just opacity ta komlo airokom, so aita fix korbe. Ar text er shadow barano komanor akta option rakhbe, shadow color o jeno change kora jay aitao. Ar fx er jei koyta effects ache oigula besi akta bujha jay na, so aro better kore upgrade korba.
@@ -185,6 +183,7 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 - User's instruction file saved as AI_AGENT_INSTRUCTIONS.md (token redacted).
 
 ## Session History
+- Session #15: resumed; found v6 UI patch already applied+pushed (742cf99); all checks pass (syntax, 62 expr tests, curve smoke, UI mock incl. v6); docs v6; TASK 4 DONE.
 - Session #14: resumed (S#13 stopped by usage policy after wiring the curve engine, before UI).
 - Session #13: archived duplicate bezier draft; wired curve engine into addMotion (b1f7c5e).
 - Session #12: resumed at T4.2 (S#11 curve code never pushed). Design notes for T4.2-T4.9 in DECISIONS.md (v6 design).
