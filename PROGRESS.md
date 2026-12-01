@@ -214,6 +214,7 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 - User's instruction file saved as AI_AGENT_INSTRUCTIONS.md (token redacted).
 
 ## Session History
+- Session #19: resumed at T6.1 (Session #18 stopped by usage policy while 'Bumping version and running all tests'; its T6 code fixes were NEVER pushed - redo T6.1-T6.4).
 - Session #15: resumed; found v6 UI patch already applied+pushed (742cf99); all checks pass (syntax, 62 expr tests, curve smoke, UI mock incl. v6); docs v6; TASK 4 DONE.
 - Session #14: resumed (S#13 stopped by usage policy after wiring the curve engine, before UI).
 - Session #13: archived duplicate bezier draft; wired curve engine into addMotion (b1f7c5e).

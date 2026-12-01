@@ -51,3 +51,7 @@ Result: SUCCESS
 - Configured git credentials (token hidden); cloned repo. SUCCESS
 - Wired v6.1 per-word curves; node --check OK; test_expressions 62/62; smoke_curves OK; test_ui_mock PASS
 - node scripts/test_multicurve.js -> first ERROR (TW=[[..]] double bracket) -> fixed -> 15/15 PASS
+
+### Session #19
+- Configured git credentials (token hidden); cloned repo. SUCCESS
+- node --check + 4 test scripts: all PASS (baseline before T6)
