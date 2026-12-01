@@ -1,7 +1,7 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: IN PROGRESS (TASK 5 = v6.1) - waiting for the user to re-paste the exact TASK 5 text
+- Overall: IN PROGRESS (TASK 6 = v6.2 gap fixes, see ## TASK 6)
 - Current: T5.2 done (per-word Random curves wired + tested). Exact TASK 5 wording was NOT saved by session #16.
 - Last action: Session #17 wired curveMultiHead into addCurveMotion (after-effects/KineticText_invideoStyle.jsx,
   "v6.1: Random curve + several words in ONE layer"), fixed T=[[..]] double-bracket bug (arrStr already adds []),
@@ -11,6 +11,15 @@
 - Checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`, `node scripts/test_expressions.js`,
   `node scripts/smoke_curves.js`, `node scripts/test_ui_mock.js`, `node scripts/test_multicurve.js`
 - Last updated: 2026-12-01 15:20 (Asia/Dhaka) by Session #17
+
+## TASK 6 (Session #18, user's exact words)
+"Fix koro koto ta kora jay ar age task save koro jeno porer agent bujte pare"
+Meaning: fix as many of the TASK 5 audit GAPS (listed under TASK 5 below) as possible; save task first.
+Plan:
+- [ ] T6.1 Dust: optional CC Particle World engine (dropdown Shape grains / CC Particle World if installed, fallback grains)
+- [ ] T6.2 Random script box: option to KEEP the original line breaks (each line stays a line, words get random marks)
+- [ ] T6.3 Visual curve gallery: grid of small custom-drawn buttons (one per shape + Random) that select the shape
+- [ ] T6.4 tests + docs v6.2. Not fixable (ScriptUI limits): arrows inside edittext, mouse wheel events.
 
 ## TASK 5 (Session #16)
 Session #18 (2026-12-01): user re-pasted the TASK 5 text = IDENTICAL to the TASK 4 text below, plus the question
