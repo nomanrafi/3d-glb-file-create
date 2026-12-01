@@ -54,7 +54,7 @@
 
 (function KineticTextPanel(thisObj) {
 
-    var SCRIPT = "Kinetic Text (invideo style) v6";
+    var SCRIPT = "Kinetic Text (invideo style) v6.2";
     var KEY = "KineticTextInvideo_v1";   // kept so saved settings survive the v3 update
     var SAMPLE = "Have you\r*ever*\rfilmed\r*something*\rbut...\r\rthis\r*shot*\rwas\r!perfect,!\r\rYou get the\r*same*\r!face,!\r!voice!\rand the same\r*motion.*";
 

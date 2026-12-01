@@ -42,6 +42,14 @@ Per-line entry side (v4): start a line with `[L]` `[R]` `[T]` `[B]`, e.g. `[T]*e
 - **Tag helper** under the main text box: type a word -> "Add to box" inserts it with marks at the cursor.
 - **Random script box**: paste a whole script -> every word gets a random text type.
 
+## New in v6.1 / v6.2
+- v6.1: Curve shape = Random on a multi-word layer -> every word gets its own curve shape.
+- v6.2 Curve tab: **visual gallery** of small drawn tiles (one per shape + Random); click a tile to pick it.
+- v6.2 Outro: **Particle engine** = Shape grains / CC Particle World (falls back to grains if the effect is missing) / Both.
+  CC Particle World values are tuned without AE testing; verify in AE (see PROGRESS.md TODO).
+- v6.2 Text tab: Random box option **Keep my line breaks** (each source line stays one line, blank line = new scene).
+- Not possible in ScriptUI: arrows *inside* a number field, reliable mouse-wheel events (buttons sit next to the field).
+
 ## Checks (no AE needed)
 ```
 cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js

@@ -1,7 +1,17 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: IN PROGRESS (TASK 6 = v6.2 gap fixes, see ## TASK 6)
+- Overall: DONE (TASK 6 = v6.2 gap fixes done; code-level tests only, NOT run inside After Effects)
+- Current: all of T6.1-T6.4 done. T5.3 docs also covered by the v6.1/v6.2 README section.
+- Last action: Session #19 applied scripts/patch_v62.py (CC Particle World engine, keep-line-breaks randomize,
+  visual curve gallery), version string -> v6.2, tests + docs.
+- NEXT ACTION: wait for user feedback from a real AE run. Open TODO(agent): CC Particle World "Particle Type" index 8
+  (assumed Faded Sphere) and CC unit scaling in addCCParticles() need verification inside AE.
+- Checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`, `node scripts/test_expressions.js`,
+  `node scripts/smoke_curves.js`, `node scripts/test_ui_mock.js`, `node scripts/test_multicurve.js`, `node scripts/test_ccdust.js`
+- Last updated: 2026-12-01 17:30 (Asia/Dhaka) by Session #19
+
+## TASK 6)
 - Current: T5.2 done (per-word Random curves wired + tested). Exact TASK 5 wording was NOT saved by session #16.
 - Last action: Session #17 wired curveMultiHead into addCurveMotion (after-effects/KineticText_invideoStyle.jsx,
   "v6.1: Random curve + several words in ONE layer"), fixed T=[[..]] double-bracket bug (arrStr already adds []),
@@ -16,10 +26,10 @@
 "Fix koro koto ta kora jay ar age task save koro jeno porer agent bujte pare"
 Meaning: fix as many of the TASK 5 audit GAPS (listed under TASK 5 below) as possible; save task first.
 Plan:
-- [ ] T6.1 Dust: optional CC Particle World engine (dropdown Shape grains / CC Particle World if installed, fallback grains)
-- [ ] T6.2 Random script box: option to KEEP the original line breaks (each line stays a line, words get random marks)
-- [ ] T6.3 Visual curve gallery: grid of small custom-drawn buttons (one per shape + Random) that select the shape
-- [ ] T6.4 tests + docs v6.2. Not fixable (ScriptUI limits): arrows inside edittext, mouse wheel events.
+- [x] T6.1 Dust: optional CC Particle World engine (dropdown Shape grains / CC Particle World if installed, fallback grains)
+- [x] T6.2 Random script box: option to KEEP the original line breaks (each line stays a line, words get random marks)
+- [x] T6.3 Visual curve gallery: grid of small custom-drawn buttons (one per shape + Random) that select the shape
+- [x] T6.4 tests + docs v6.2. Not fixable (ScriptUI limits): arrows inside edittext, mouse wheel events.
 
 ## TASK 5 (Session #16)
 Session #18 (2026-12-01): user re-pasted the TASK 5 text = IDENTICAL to the TASK 4 text below, plus the question
@@ -37,7 +47,7 @@ when Curve shape = Random (or a [CR] tag) and ONE text layer holds several words
 DIFFERENT curve shape (before: one shape per layer). TODO(agent): replace with the user's exact words.
 - [x] T5.1 curveMultiHead()/wordMaps() expression core (session #16)
 - [x] T5.2 wire into addCurveMotion (both Whole-word and Each-character targets, word shake via o.wsh) + test
-- [ ] T5.3 docs v6.1 (README + Bangla)  ← IN PROGRESS (blocked on exact task text)
+- [x] T5.3 docs v6.1 (README section 'New in v6.1 / v6.2', Session #19)
 
 ## TASK 4 (Session #10, copied exactly from the user's chat message)
 Script a jei curve/line er feature ta ache ei script a, aita only round curve/line, word text gula round akta curve/line hoye ashe but aitar sathe ami chaitesi je curve er direction/shape ami choose korte parbo, jemon image ta dekho, ami choose korte parbo je text gula kon curve/line hoye asbe, jodi multiple text hoy taholeo curve/line shape ami choose korte parbo, karon onek gula curve shape er option thakbe visual soho, random curve shape er o option thakbe, random select korle jotogula text/word thakbe sobgulate different curve shape/direction apply hobe. Abar 2 ta feature o rakhba, puro word curve/line hoye asbe naki word er proti ta character oi selected curve/line a asbe. Abar character hole protita character oi same curve line a pichone samne giye shake korbe, upor niche bounce na, aitar o option rakhbe karon present jeta ache oita te puro word tai round curve line a samne pichone jay, character gula jay na.

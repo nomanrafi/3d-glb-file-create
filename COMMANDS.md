@@ -55,3 +55,6 @@ Result: SUCCESS
 ### Session #19
 - Configured git credentials (token hidden); cloned repo. SUCCESS
 - node --check + 4 test scripts: all PASS (baseline before T6)
+- python3 scripts/patch_v62.py -> patched OK; node --check OK; 62 expr / smoke / UI mock / 15 multicurve PASS
+- Added v6.2 cases to scripts/test_ui_mock.js (keep lines, gallery 18 tiles, engine dropdown) -> PASS
+- node scripts/test_ccdust.js (new, mock AE) -> 6/6 PASS

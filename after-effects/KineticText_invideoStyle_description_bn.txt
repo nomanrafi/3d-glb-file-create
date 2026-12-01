@@ -313,3 +313,13 @@ v6 নতুন ফিচার (Session #10–#15)
    চাপলে mark সহ main box এ cursor এর জায়গায় বসে যাবে (cursor না পেলে শেষে বসবে)।
 ৯) Random box: পুরো ভিডিওর script পেস্ট করে "Randomize + add to main box" (বা replace) চাপলে প্রতিটা word এ
    random text type এর mark বসে main box এ যোগ হবে।
+
+
+===== v6.2 (নতুন) =====
+১) Curve ট্যাবে বড় preview এর নিচে "Click a shape" gallery: প্রতিটা curve shape এর ছোট ছবি (+ Random)।
+   যে ছবিতে ক্লিক করবেন সেই shape select হবে (হলুদ বর্ডার = selected)।
+২) Outro ট্যাবে "Particle engine": Shape grains (সবসময় কাজ করে) / CC Particle World (AE এর built-in effect,
+   না থাকলে নিজে থেকে grains ব্যবহার করবে) / Both। Particle size, intensity, wind, ash color সবই দুটোতে কাজ করে।
+৩) Random box এ "Keep my line breaks" টিক দিলে আপনার script এর প্রতিটা লাইন একটা লাইনই থাকবে
+   (শুধু word গুলোতে random mark বসবে), ফাঁকা লাইন = নতুন scene।
+৪) ScriptUI এর সীমাবদ্ধতা: number box এর ভিতরে arrow বসানো যায় না (পাশে বসানো আছে), mouse scroll AE সবসময় দেয় না।

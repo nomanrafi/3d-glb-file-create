@@ -69,6 +69,20 @@ fw.listeners.mousewheel && fw.listeners.mousewheel({ wheelDelta: 120 }); ok(fw.t
 ctx.$.colorPicker = () => 0x00FF00; const sw = all.find(c => c.type === 'button' && c.helpTip === 'Click to pick a colour');
 ok(!!sw, 'v6: colour swatch exists'); const hx = sw.parent.children.find(c => c.type === 'edittext'); sw.onClick();
 ok(hx.text === '#00FF00', 'v6: colour picker writes hex ' + hx.text);
+// v6.2: keep line breaks in random script box
+const kc = all.find(c => c.type === 'checkbox' && /Keep my line breaks/.test(c.text)); ok(!!kc, 'v6.2: keep-line-breaks checkbox exists');
+kc.value = true; rIn.text = 'Line one here\nsecond line\n\nnew scene now'; rB.onClick();
+const L2 = et.text.split('\n'); ok(L2.length === 4 && L2[2] === '' && L2[0].replace(/[*!_#]/g, '').trim() === 'Line one here', 'v6.2: line breaks kept -> ' + JSON.stringify(et.text));
+kc.value = false;
+// v6.2: visual curve gallery tiles
+const tiles = all.filter(c => c.type === 'group' && c.kIdx !== undefined && c.listeners.mousedown);
+const dCv = lbl('Curve shape'); ok(tiles.length === dCv.items.length, 'v6.2: one gallery tile per curve shape + Random (' + tiles.length + ')');
+tiles[3].listeners.mousedown({ target: tiles[3] }); ok(dCv.selection.index === 3, 'v6.2: click tile 3 selects shape 3');
+tiles[tiles.length - 1].listeners.mousedown({ target: tiles[tiles.length - 1] }); ok(dCv.selection.index === tiles.length - 1, 'v6.2: click last tile selects Random');
+tiles.forEach(t => { try { t.size = [46, 32]; t.graphics.rectPath = () => {}; t.graphics.newPath = () => {}; t.graphics.fillPath = () => {}; t.graphics.strokePath = () => {}; t.graphics.moveTo = () => {}; t.graphics.lineTo = () => {}; t.onDraw.call(t); } catch (e) { ok(false, 'tile draw threw ' + e); } });
+ok(true, 'v6.2: all gallery tiles draw without error');
+// v6.2: particle engine dropdown
+const eng = lbl('Particle engine'); ok(eng && eng.items.length === 3, 'v6.2: Particle engine dropdown (3 options)');
 // CREATE with no comp should not crash
 if (bGo) { try { bGo.onClick(); ok(true, 'CREATE without comp handled'); } catch (e) { ok(false, 'CREATE threw ' + e); } }
 console.log(fail ? fail + ' FAILED' : 'ALL UI MOCK TESTS PASSED'); process.exit(fail ? 1 : 0);

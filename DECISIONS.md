@@ -39,3 +39,11 @@ Decision: Random curve on a multi-word layer always uses per-character text anim
 in "Whole word" target all characters of a word share the word start time, so each word moves as a unit on its own shape.
 Why: one layer has one transform; different paths per word are only possible per character.
 Bug fixed: "var T=[" + arrStr(..) + "]" produced [[...]] (arrStr already wraps in []), breaking per-char mode when Curve stagger = 0.
+
+### v6.2 TASK 6 gap fixes (Session #19)
+- CC Particle World: comp-size solid parented to the text layer (same trick as the grain shape layer), producer at the
+  text centre, radius = text half-size / comp width, Birth Rate HOLD-keyed on only during crumble, wind = Gravity Vector.
+  Missing effect -> solid removed, grains used. Default engine stays "Shape grains" so old projects look the same.
+- Keep line breaks: opt-in checkbox (default off = old 2-3 words per scene behaviour).
+- Curve gallery: custom-drawn ScriptUI groups with mousedown -> dCv.selection (dropdown items cannot hold images).
+- Not fixable: buttons inside edittext; mousewheel events (host-dependent).
