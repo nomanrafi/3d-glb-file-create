@@ -54,7 +54,7 @@
 
 (function KineticTextPanel(thisObj) {
 
-    var SCRIPT = "Kinetic Text (invideo style) v6.3";
+    var SCRIPT = "Kinetic Text (invideo style) v6.4";
     var KEY = "KineticTextInvideo_v1";   // kept so saved settings survive the v3 update
     var SAMPLE = "Have you\r*ever*\rfilmed\r*something*\rbut...\r\rthis\r*shot*\rwas\r!perfect,!\r\rYou get the\r*same*\r!face,!\r!voice!\rand the same\r*motion.*";
 
@@ -1526,28 +1526,78 @@
         }
         var REDRAW = [];   // v6: custom-drawn controls (colour swatches, curve preview) repainted after undo/reset
         function redrawAll() { for (var i = 0; i < REDRAW.length; i++) { try { REDRAW[i].hide(); REDRAW[i].show(); } catch (e) {} } }
-        /* v6 NUMBER SPINNER: small up/down buttons flush right of the field + Up/Down keys (Shift = x10)
-           + mouse wheel (only if the AE host fires a "mousewheel" event; harmless otherwise). */
-        function spin(e, def) {
+        /* v6.4 NUMBER BOX: ONE bordered box (custom-drawn group) that holds a BORDERLESS edittext and the up/down
+           arrows drawn INSIDE the same box (right edge). Mouse: click arrows, press + drag up/down on the arrows,
+           or press + drag left/right on the row label (AE-style scrub) = mouse alternative to the wheel.
+           Keys: Up/Down (+Shift = x10). "mousewheel" listener kept (fires only if the AE host sends it). */
+        function numBox(parent, def, w) {
+            var box = parent.add("group"); box.orientation = "row"; box.spacing = 0; box.margins = [1, 1, 1, 1];
+            box.alignChildren = ["left", "fill"]; box.isNumBox = true;
+            box.onDraw = function () {
+                try {
+                    var g = this.graphics, W = this.size[0], H = this.size[1];
+                    g.newPath(); g.rectPath(0, 0, W, H); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [0.13, 0.13, 0.13, 1]));
+                    g.newPath(); g.rectPath(0, 0, W - 1, H - 1); g.strokePath(g.newPen(g.PenType.SOLID_COLOR, [0.47, 0.47, 0.47, 1], 1));
+                } catch (x) {}
+            };
+            var e; try { e = box.add("edittext", undefined, def, { borderless: true }); } catch (x2) { e = box.add("edittext", undefined, def); }
+            e.preferredSize.width = Math.max(24, (w || 60) - 14);
+            REDRAW.push(box);
+            return e;
+        }
+        function spin(e, def, lbl) {
             var dec = String(def).indexOf(".") >= 0, st = dec ? (Math.abs(num(def, 1)) < 1 ? 0.05 : 0.1) : 1;
-            var bg = e.parent.add("group"); bg.orientation = "column"; bg.spacing = 0; bg.margins = 0;
-            var bu = bg.add("button", undefined, "\u25B2"), bd = bg.add("button", undefined, "\u25BC");
-            bu.preferredSize = [18, 11]; bd.preferredSize = [18, 11]; bu.helpTip = bd.helpTip = "Up/Down keys or mouse wheel (Shift = x10)";
             function bump(k) {
                 var v = num(e.text, num(def, 0)) + k * st;
                 e.text = dec ? String(Math.round(v * 1000) / 1000) : String(Math.round(v));
                 onEdit();
             }
-            bu.onClick = function () { bump(1); }; bd.onClick = function () { bump(-1); };
+            var host = e.parent, tip = "Click arrows, drag up/down on them, Up/Down keys or mouse wheel (Shift = x10)";
+            var ac = host.add("group"); ac.orientation = "column"; ac.spacing = 0; ac.margins = [0, 1, 1, 1]; ac.alignment = ["right", "center"];
+            function arrow(up) {
+                var a = ac.add("group"); a.preferredSize = [12, 9]; a.helpTip = tip;
+                a.onDraw = function () {
+                    try {
+                        var g = this.graphics, W = this.size[0], H = this.size[1], m = W / 2;
+                        g.newPath();
+                        if (up) { g.moveTo(m - 4, H - 2); g.lineTo(m + 4, H - 2); g.lineTo(m, 1); }
+                        else { g.moveTo(m - 4, 1); g.lineTo(m + 4, 1); g.lineTo(m, H - 2); }
+                        g.closePath(); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, a.hot ? [1, 0.75, 0.2, 1] : [0.78, 0.78, 0.78, 1]));
+                    } catch (x) {}
+                };
+                a.onClick = function () { bump(up ? 1 : -1); };   // direct call (also used by the Node mock test)
+                return a;
+            }
+            var au = arrow(true), ad = arrow(false);
+            /* drag scrub: press on a control, move the mouse; every 4 px = 1 step (Shift = x10) */
+            var drag = null;
+            function scrub(ctl, axis, fire) {
+                try {
+                    ctl.addEventListener("mousedown", function (ev) {
+                        drag = { p: axis === "y" ? ev.screenY : ev.screenX, acc: 0 };
+                        if (fire) { fire.hot = true; fire.onClick(); try { fire.hide(); fire.show(); } catch (x) {} }
+                    });
+                    ctl.addEventListener("mousemove", function (ev) {
+                        if (!drag) { return; }
+                        var p = axis === "y" ? ev.screenY : ev.screenX, d = axis === "y" ? (drag.p - p) : (p - drag.p);
+                        drag.acc += d; drag.p = p;
+                        while (Math.abs(drag.acc) >= 4) { var sg = drag.acc > 0 ? 1 : -1; bump(sg * (ev.shiftKey ? 10 : 1)); drag.acc -= 4 * sg; }
+                    });
+                    var stop = function () { drag = null; au.hot = ad.hot = false; try { au.hide(); au.show(); ad.hide(); ad.show(); } catch (x) {} };
+                    ctl.addEventListener("mouseup", stop); ctl.addEventListener("mouseout", stop);
+                } catch (x3) {}
+            }
+            scrub(au, "y", au); scrub(ad, "y", ad); scrub(ac, "y", null);
+            if (lbl) { lbl.helpTip = "Press and drag left/right here to change the value"; scrub(lbl, "x", null); }
+            var wheel = function (ev) { var d = ev.wheelDelta || -(ev.detail || 0) || 0; if (d) { bump((d > 0 ? 1 : -1) * (ev.shiftKey ? 10 : 1)); } };
             try {
                 e.addEventListener("keydown", function (ev) {
                     var kn = String(ev.keyName || "");
                     if (kn === "Up" || kn === "Down") { bump((kn === "Up" ? 1 : -1) * (ev.shiftKey ? 10 : 1)); try { ev.preventDefault(); } catch (x) {} }
                 });
-                e.addEventListener("mousewheel", function (ev) {
-                    var d = ev.wheelDelta || -(ev.detail || 0) || 0; if (d) { bump((d > 0 ? 1 : -1) * (ev.shiftKey ? 10 : 1)); }
-                });
+                e.addEventListener("mousewheel", wheel); host.addEventListener("mousewheel", wheel);
             } catch (x2) {}
+            e.bump = bump;
             return e;
         }
         /* v6 COLOUR SWATCH: shows the current colour, click = AE colour picker ($.colorPicker); hex stays editable. */
@@ -1572,9 +1622,11 @@
         function row(parent, label, k, def, w) {
             var g = parent.add("group"); g.alignChildren = ["left", "center"]; g.spacing = 4;
             var s = g.add("statictext", undefined, label); s.preferredSize.width = 120;
-            var e = g.add("edittext", undefined, def); e.preferredSize.width = w || 60;
+            var isCol = /^#/.test(String(def));
+            var e = isCol ? g.add("edittext", undefined, def) : numBox(g, def, w);
+            if (isCol) { e.preferredSize.width = w || 60; }
             reg(e, k, def, "e");
-            return /^#/.test(String(def)) ? swatch(e) : spin(e, def);
+            return isCol ? swatch(e) : spin(e, def, s);
         }
 
         // ---- TAB 1 : Text ----
@@ -1672,14 +1724,14 @@
         var cTy = cb("Small words type letter by letter", "smallType", "true");
         var gTk = tO.add("group"); gTk.spacing = 4;
         gTk.add("statictext", undefined, "Overlap tracking").preferredSize.width = 100;
-        var eTk = reg(gTk.add("edittext", undefined, "120"), "trackAmt", "120", "e"); eTk.preferredSize.width = 45; spin(eTk, "120");
+        var eTk = reg(numBox(gTk, "120", 45), "trackAmt", "120", "e"); spin(eTk, "120");
         gTk.add("statictext", undefined, "frames");
-        var eTkF = reg(gTk.add("edittext", undefined, "6"), "trackF", "6", "e"); eTkF.preferredSize.width = 35; spin(eTkF, "6");
+        var eTkF = reg(numBox(gTk, "6", 35), "trackF", "6", "e"); spin(eTkF, "6");
         var gFy = tO.add("group"); gFy.spacing = 4;
         gFy.add("statictext", undefined, "#fly# frames/letter").preferredSize.width = 100;
-        var eFyF = reg(gFy.add("edittext", undefined, "3"), "flyF", "3", "e"); eFyF.preferredSize.width = 35; spin(eFyF, "3");
+        var eFyF = reg(numBox(gFy, "3", 35), "flyF", "3", "e"); spin(eFyF, "3");
         gFy.add("statictext", undefined, "spread");
-        var eFyS = reg(gFy.add("edittext", undefined, "300"), "flyS", "300", "e"); eFyS.preferredSize.width = 45; spin(eFyS, "300");
+        var eFyS = reg(numBox(gFy, "300", 45), "flyS", "300", "e"); spin(eFyS, "300");
 
         // ---- TAB 6 : Flash (v2 white electric flash) ----
         var tF = tab("Flash");
@@ -1698,7 +1750,7 @@
         var cPx = cbx(tF, "Pixel squares on red intro", "pixels", "true");
         var cPxA = cbx(tF, "...on every red word (else 1st only)", "pixAll", "false");
         var ePxN = row(tF, "Pixel count / frames", "pixN", "14", 40);
-        var ePxF = reg(ePxN.parent.add("edittext", undefined, "6"), "pixF", "6", "e"); ePxF.preferredSize.width = 35; spin(ePxF, "6");
+        var ePxF = reg(numBox(ePxN.parent, "6", 35), "pixF", "6", "e"); spin(ePxF, "6");
 
         // ---- TAB 7 : Motion (v2 curved swing-in + front-back settle) ----
         var tM = tab("Motion");
