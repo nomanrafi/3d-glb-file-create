@@ -355,7 +355,7 @@
         return (o.PS ? curveMultiHead(o) :
             "var P=" + ptsStr(o.P) + ",N=P.length,Lt=" + o.L.toFixed(2) + ";" +
             "var ci=" + (o.pc ? "Math.max(0,textIndex-1)" : "0") + ";" +
-            (o.T && o.T.length ? "var T=[" + arrStr(o.T, 4) + "],ts=T[Math.min(T.length-1,ci)];" : "var ts=" + f4(o.t0) + "+ci*" + f4(o.stag || 0) + ";") +
+            (o.T && o.T.length ? "var T=" + arrStr(o.T, 4) + ",ts=T[Math.min(T.length-1,ci)];" : "var ts=" + f4(o.t0) + "+ci*" + f4(o.stag || 0) + ";") +
             "var tsh=ts;") +
             "var d=" + f4(Math.max(0.0001, o.d)) + ";" +
             "var p=" + (o.travel ? "clamp((time-ts)/d,0,1);p=1-Math.pow(1-p,3);" : "1;") +
@@ -382,9 +382,9 @@
     function curveMultiHead(o) {
         var A = [], B = [], i;
         for (i = 0; i < o.PS.length; i++) { A.push(ptsStr(o.PS[i].P)); B.push(o.PS[i].L.toFixed(2)); }
-        var h = "var PS=[" + A.join(",") + "],LS=[" + B.join(",") + "],W=[" + o.W.join(",") + "],TW=[" + arrStr(o.TW, 4) + "],FW=[" + o.FW.join(",") + "];" +
+        var h = "var PS=[" + A.join(",") + "],LS=[" + B.join(",") + "],W=[" + o.W.join(",") + "],TW=" + arrStr(o.TW, 4) + ",FW=[" + o.FW.join(",") + "];" +
             "var ci=Math.min(W.length-1,Math.max(0,textIndex-1)),wi=W[ci],P=PS[wi],N=P.length,Lt=LS[wi];";
-        if (o.pc && o.T && o.T.length) { h += "var T=[" + arrStr(o.T, 4) + "],ts=T[Math.min(T.length-1,ci)];"; }
+        if (o.pc && o.T && o.T.length) { h += "var T=" + arrStr(o.T, 4) + ",ts=T[Math.min(T.length-1,ci)];"; }
         else if (o.pc) { h += "var ts=TW[wi]+(ci-FW[wi])*" + f4(o.stag || 0) + ";"; }
         else { h += "var ts=TW[wi];"; }
         if (o.wsh && o.pc) {
@@ -720,9 +720,11 @@
     /* v6: which curve shape this line uses. -1 / "Random" = shuffled bag (different shape per word). */
     function lineCurve(line, S) {
         var c = (line.tagC !== null && line.tagC !== undefined) ? line.tagC : S.curveShape;
+        line.curveRandom = 0;
         if (c < 0 || c >= CURVES.length) {
             if (!S.curveBag) { S.curveBag = []; }
             c = pickCurve(S.curveBag, S.lastCurve); S.lastCurve = c;
+            line.curveRandom = 1;   // v6.1: Random -> every WORD of a multi-word layer gets its own shape
         }
         return c;
     }
@@ -742,6 +744,26 @@
         };
         if (pc && charTimes && charTimes.length && S.curveStag <= 0) { c.T = charTimes; }
         var tg = l.property("ADBE Transform Group");
+        /* v6.1: Random curve + several words in ONE layer -> a different shape per word (per-char animators,
+           whole-word mode = all chars of a word share one start time; word shake stays inside the animators). */
+        if (line.curveRandom && line.words && line.words.length > 1) {
+            var PS = [{ P: cp.P, L: cp.L }], wi, wc;
+            for (wi = 1; wi < line.words.length; wi++) {
+                wc = pickCurve(S.curveBag, S.lastCurve); S.lastCurve = wc;
+                PS.push(wc === 0 ? classicPts(o) : curvePoints(wc, D, flip, comp.width * S.curveLen / 100, S.curveBend / 100));
+            }
+            var mp = wordMaps(line.words), TW = [];
+            for (wi = 0; wi < line.words.length; wi++) { TW.push(line.times[wi] !== undefined ? line.times[wi] : line.times[0]); }
+            c.PS = PS; c.W = mp.W; c.FW = mp.FW; c.TW = TW;
+            c.wsh = (c.shake && S.shakeTarget === 1) ? 1 : 0;
+            if (!pc) { c.T = null; c.wsh = 0; }
+            var Mm = curveMax(c), am;
+            am = addAnimator(l, "Curve X"); addAnimProp(l, am, "ADBE Text Position 3D", [Mm, 0, 0]); addExprSel(l, am, curveSelExpr(c, 0, Mm));
+            am = addAnimator(l, "Curve Y"); addAnimProp(l, am, "ADBE Text Position 3D", [0, Mm, 0]); addExprSel(l, am, curveSelExpr(c, 1, Mm));
+            if (c.rk) { am = addAnimator(l, "Curve Rot"); addAnimProp(l, am, "ADBE Text Rotation", 90); addExprSel(l, am, curveSelExpr(c, 2, 90)); }
+            if (c.travel && o.s0 !== 100) { am = addAnimator(l, "Curve Scale"); addAnimProp(l, am, "ADBE Text Scale 3D", [o.s0, o.s0, 100]); addExprSel(l, am, curveSelExpr(c, 3, 1)); }
+            return;
+        }
         if (!pc) {
             try { tg.property("ADBE Position").expression = curvePosExpr(c); } catch (e) {}
             try { tg.property("ADBE Rotate Z").expression = curveRotExpr(c); } catch (e1) {}

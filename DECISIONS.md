@@ -33,3 +33,9 @@ Roughen Edges border still ramps from t0 (edges fray slightly first, like the fi
 - Panel Undo/Redo: ONLY panel settings; never calls AE Edit>Undo (user: undo removed the created layers).
 - Number spinners: ScriptUI cannot draw inside an edittext, so tiny up/down buttons sit flush against the right
   edge of the field; Up/Down arrow keys (+Shift x10) and a "mousewheel" listener (if the host fires it).
+
+### v6.1 per-word Random curves (Session #17)
+Decision: Random curve on a multi-word layer always uses per-character text animators (Expressible selectors);
+in "Whole word" target all characters of a word share the word start time, so each word moves as a unit on its own shape.
+Why: one layer has one transform; different paths per word are only possible per character.
+Bug fixed: "var T=[" + arrStr(..) + "]" produced [[...]] (arrStr already wraps in []), breaking per-char mode when Curve stagger = 0.

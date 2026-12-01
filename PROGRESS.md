@@ -1,12 +1,25 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: DONE (TASK 4 = v6)
-- Current: Session #15 verified v6 (UI already applied by scripts/patch_v6_ui.py), updated UI mock test, wrote v6 docs. TASK 4 DONE.
-- NEXT ACTION: none - wait for the user's next request. Note: dust uses shape-layer grains (CC Particle World not used).
+- Overall: IN PROGRESS (TASK 5 = v6.1) - waiting for the user to re-paste the exact TASK 5 text
+- Current: T5.2 done (per-word Random curves wired + tested). Exact TASK 5 wording was NOT saved by session #16.
+- Last action: Session #17 wired curveMultiHead into addCurveMotion (after-effects/KineticText_invideoStyle.jsx,
+  "v6.1: Random curve + several words in ONE layer"), fixed T=[[..]] double-bracket bug (arrStr already adds []),
+  added scripts/test_multicurve.js (15 pass).
+- NEXT ACTION: get the exact TASK 5 text from the user, paste it under "## TASK 5", check nothing else is missing,
+  then T5.3 docs (README + Bangla description v6.1).
 - Checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`, `node scripts/test_expressions.js`,
-  `node scripts/smoke_curves.js`, `node scripts/test_ui_mock.js`
-- Last updated: 2026-12-01 14:50 (Asia/Dhaka) by Session #15
+  `node scripts/smoke_curves.js`, `node scripts/test_ui_mock.js`, `node scripts/test_multicurve.js`
+- Last updated: 2026-12-01 15:20 (Asia/Dhaka) by Session #17
+
+## TASK 5 (Session #16) - exact user text NOT recorded (session #16 was stopped before writing it)
+Inferred from commit 9292924 + the user's screenshot of session #16 steps ("Inspecting random curve code",
+"Adding per-word multi-curve expression", "Wiring per-word curves into motion builder"):
+when Curve shape = Random (or a [CR] tag) and ONE text layer holds several words, every word must get a
+DIFFERENT curve shape (before: one shape per layer). TODO(agent): replace with the user's exact words.
+- [x] T5.1 curveMultiHead()/wordMaps() expression core (session #16)
+- [x] T5.2 wire into addCurveMotion (both Whole-word and Each-character targets, word shake via o.wsh) + test
+- [ ] T5.3 docs v6.1 (README + Bangla)  ← IN PROGRESS (blocked on exact task text)
 
 ## TASK 4 (Session #10, copied exactly from the user's chat message)
 Script a jei curve/line er feature ta ache ei script a, aita only round curve/line, word text gula round akta curve/line hoye ashe but aitar sathe ami chaitesi je curve er direction/shape ami choose korte parbo, jemon image ta dekho, ami choose korte parbo je text gula kon curve/line hoye asbe, jodi multiple text hoy taholeo curve/line shape ami choose korte parbo, karon onek gula curve shape er option thakbe visual soho, random curve shape er o option thakbe, random select korle jotogula text/word thakbe sobgulate different curve shape/direction apply hobe. Abar 2 ta feature o rakhba, puro word curve/line hoye asbe naki word er proti ta character oi selected curve/line a asbe. Abar character hole protita character oi same curve line a pichone samne giye shake korbe, upor niche bounce na, aitar o option rakhbe karon present jeta ache oita te puro word tai round curve line a samne pichone jay, character gula jay na.
@@ -200,3 +213,4 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 
 ## How to use the result
 See README.md. Install after-effects/KineticText_invideoStyle.jsx as a ScriptUI panel; Flash + Motion tabs control the new effects.
+- Session #17: resumed at T5.2 (task text missing); wired per-word Random curves, fixed per-char T array bug, test_multicurve.js.
