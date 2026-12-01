@@ -40,3 +40,7 @@ Result: SUCCESS
 - Configured git credentials (token hidden); cloned repo. SUCCESS
 - node --check → SUCCESS; test_expressions 60/60, test_ui_mock ALL PASS (before fix)
 - Edited addDust() ramp -> layerErodeExpr(); added 2 tests → 62/62 PASS, UI mock PASS
+
+### Session #14
+- Configured git credentials (token hidden); cloned repo. SUCCESS
+- node --check OK; test_expressions 62/62; smoke_curves OK; test_ui_mock PASS

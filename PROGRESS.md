@@ -1,14 +1,14 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: IN PROGRESS (TASK 4 = v6, Session #10)
-- Current: T4.2 curve shape library  ← IN PROGRESS (Session #12)
-- Last action: T4.2a pushed: CURVES table (17 shapes) + curvePoints/curveCore/curvePosExpr/curveRotExpr/curveScaleExpr/curveSelExpr/curveMax/pickCurve inside @@EXPR block (smoke: node scripts/smoke_curves.js). NOT yet wired into addMotion/UI.
-- Earlier: Session #12 resumed (Session #11 was stopped by usage policy BEFORE pushing any curve code; its work is lost). User re-sent the same TASK 4 text + sketch in chat (identical to below).
-- NEXT ACTION: T4.1 (archive v5.1 jsx -> archive/KineticText_invideoStyle_v5.jsx, then curve-shape library builders)
-- Project runs?: AE not available; checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`,
-  `node scripts/test_expressions.js`, `node scripts/test_ui_mock.js`
-- Last updated: 2026-12-01 14:00 (Asia/Dhaka) by Session #10
+- Overall: IN PROGRESS (TASK 4 = v6)
+- Current: Session #14 resumed at T4.3-UI. Engine for T4.2/T4.3 is ALREADY wired (commit b1f7c5e: lineCurve/addCurveMotion/[Cn] tags).
+- Missing S keys from the UI (bGo): curveShape curveFlip curveLen curveBend curveTarget curveStag curveShake curveRot shakeTarget.
+- NEXT ACTION: add "Curve" tab UI (+ onDraw preview) and S keys; then T4.4 dust size/intensity, T4.5 panel-only undo,
+  T4.6 colour swatches, T4.7 spinners, T4.8 tag helper + inline-mark parser + random script box; tests; docs.
+- Checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`, `node scripts/test_expressions.js`,
+  `node scripts/smoke_curves.js`, `node scripts/test_ui_mock.js`
+- Last updated: 2026-12-01 14:30 (Asia/Dhaka) by Session #14
 
 ## TASK 4 (Session #10, copied exactly from the user's chat message)
 Script a jei curve/line er feature ta ache ei script a, aita only round curve/line, word text gula round akta curve/line hoye ashe but aitar sathe ami chaitesi je curve er direction/shape ami choose korte parbo, jemon image ta dekho, ami choose korte parbo je text gula kon curve/line hoye asbe, jodi multiple text hoy taholeo curve/line shape ami choose korte parbo, karon onek gula curve shape er option thakbe visual soho, random curve shape er o option thakbe, random select korle jotogula text/word thakbe sobgulate different curve shape/direction apply hobe. Abar 2 ta feature o rakhba, puro word curve/line hoye asbe naki word er proti ta character oi selected curve/line a asbe. Abar character hole protita character oi same curve line a pichone samne giye shake korbe, upor niche bounce na, aitar o option rakhbe karon present jeta ache oita te puro word tai round curve line a samne pichone jay, character gula jay na.
@@ -185,6 +185,8 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 - User's instruction file saved as AI_AGENT_INSTRUCTIONS.md (token redacted).
 
 ## Session History
+- Session #14: resumed (S#13 stopped by usage policy after wiring the curve engine, before UI).
+- Session #13: archived duplicate bezier draft; wired curve engine into addMotion (b1f7c5e).
 - Session #12: resumed at T4.2 (S#11 curve code never pushed). Design notes for T4.2-T4.9 in DECISIONS.md (v6 design).
 - Session #11: resumed at T4.1 (Session #10 stopped by usage policy after writing the plan). Archived v5.1.
 - Session #9: audit of TASK 3 (all items present); fixed pre-snap wobble from layer-wide erosion (v5.1).
