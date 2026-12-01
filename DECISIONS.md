@@ -53,3 +53,10 @@ Decision: Particle Type = 4 (Faded Sphere).
 Why: AE popup values are 1-based; CycoreFX manual order is Line, Star, Shaded Sphere, Faded Sphere, ... index 8 is
 Motion Square (hard squares, not ash). Faded Sphere gives soft round grains.
 Revisit if: a CycoreFX update reorders the menu (check in AE: Effect Controls > CC Particle World > Particle > Particle Type).
+
+### v6.4 number box + CC dust size (Session #22)
+Decision: keep Session #21's numBox()/spin(e,def,lbl) (already pushed by autopush) instead of Session #22's rewrite.
+Why: same design (bordered group + borderless edittext + drawn arrows inside), and it keeps the spin(e, def) signature used
+by the Options/Flash tab fields. CC dust size: a "KT Dust Size %" Slider on the CC solid drives Birth/Death Size by expression,
+so the user can tune the grain size live in AE without editing code (panel default from "CC dust size %").
+Revisit if: AE does not deliver mouse events to drawn groups (then fall back to tiny buttons inside the box).

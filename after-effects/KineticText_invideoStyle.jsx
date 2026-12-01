@@ -1183,6 +1183,14 @@
             // 6 Bubble, 7 Motion Polygon, 8 Motion Square ... (CycoreFX manual). v6.2 used 8 = squares by mistake.
             grp("Particle", "Particle Type", 4);   // Faded Sphere = soft round ash grain
             grp("Particle", "Birth Size", Math.max(0.002, avg / W * 2.5)); grp("Particle", "Death Size", Math.max(0.001, avg / W * 1.2));
+            // v6.4: "KT Dust Size %" slider on this solid scales Birth/Death Size live (Effect Controls) -> no code edit needed
+            try {
+                var ksl = ep.addProperty("ADBE Slider Control"); ksl.name = "KT Dust Size %";
+                ksl.property(1).setValue(Math.max(1, S.dustCCSize || 100));
+                var kx = 'value * effect("KT Dust Size %")(1) / 100;';
+                fx.property("Particle").property("Birth Size").expression = kx;
+                fx.property("Particle").property("Death Size").expression = kx;
+            } catch (eK) {}
             grp("Particle", "Size Variation", Math.min(100, 20 * rel)); grp("Particle", "Max Opacity", 85);
             var col = line.style === "big" ? [1, 1, 1] : S.red;
             grp("Particle", "Birth Color", col); grp("Particle", "Death Color", S.ashColor);
@@ -1887,6 +1895,7 @@
         var eDsMin = row(tX, "Particle size min (px)", "dsMin", "1");
         var eDsMax = row(tX, "Particle size max (px)", "dsMax", "4");
         var eDsI = row(tX, "Dust intensity %", "dsInt", "100");
+        var eDsCC = row(tX, "CC dust size %", "dsCC", "100");   // v6.4: CC Particle World grain size (also live slider)
         var eAshL = row(tX, "Flake life (frames)", "ashL", "30");
         var eAshT = row(tX, "Flake swirl (px)", "ashT", "40");
         var eAshC = row(tX, "Ash color (hex)", "ashC", "#8C8782", 80);
@@ -2036,7 +2045,8 @@
                 curveBag: [], lastCurve: -1,
                 dustSizeMin: Math.max(0.3, num(eDsMin.text, 1)), dustSizeMax: Math.max(0.3, num(eDsMax.text, 4)),
                 dustInt: Math.max(10, Math.min(1000, num(eDsI.text, 100))),
-                dustEngine: dDEng.selection ? dDEng.selection.index : 0
+                dustEngine: dDEng.selection ? dDEng.selection.index : 0,
+                dustCCSize: Math.max(1, Math.min(2000, num(eDsCC.text, 100)))
             };
             onEdit(); saveAll();
 

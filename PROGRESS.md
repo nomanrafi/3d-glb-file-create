@@ -1,25 +1,26 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: IN PROGRESS (TASK 8, Session #21)
-- Current: T8.1 number box with arrows INSIDE the box ← IN PROGRESS
-- Last action: Session #21 resumed, baseline tests all PASS.
-- NEXT ACTION: rewrite spin()/row() in after-effects/KineticText_invideoStyle.jsx (~line 1529) as one bordered box
-  (custom onDraw group) holding a borderless edittext + drawn up/down arrows + drag-to-scrub; then T8.2.
+- Overall: DONE (TASK 8 complete, v6.4, Session #22)
+- Current: none. All TASK 8 micro-tasks done.
+- Last action: v6.4 = number box with arrows INSIDE one bordered box + drag scrub (arrows up/down, label left/right),
+  "CC dust size %" control + "KT Dust Size %" live slider on the CC dust solid; tests + docs updated.
+- NEXT ACTION: none. If the user reports a problem from inside After Effects, fix it as a new TASK 9.
+  Not verified inside real AE (no AE on the agent computer): numBox() look, ScriptUI mouse events, CC slider expression.
 - Checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`, `node scripts/test_expressions.js`,
   `node scripts/smoke_curves.js`, `node scripts/test_ui_mock.js`, `node scripts/test_multicurve.js`, `node scripts/test_ccdust.js`
-- Last updated: 2026-12-01 17:30 (Asia/Dhaka) by Session #21
+- Last updated: 2026-12-01 17:45 (Asia/Dhaka) by Session #22
 
-## TASK 8 (Session #21, user's exact words)
+## TASK 8 (Session #21, user's exact words; Session #22 got the SAME message again + Session #21 screenshot "Stopped by usage policy" while checking test helper)
 "Ager agent kototuku kaj korechilo tar akta screenshot diyesi. Baki rakho keno? Complete koro"
 (screenshot = Session #20 summary; its open items: (a) CC dust size only guessed, needs AE check; (b) arrows inside the
 number box + mouse wheel "not possible in ScriptUI"). User wants NOTHING left open.
-- [ ] T8.1 Number box: ONE bordered box (custom-drawn group) = borderless edittext + up/down arrows drawn INSIDE it;
+- [x] T8.1 Number box: ONE bordered box (custom-drawn group) = borderless edittext + up/down arrows drawn INSIDE it;
        click arrows, drag up/down on arrows or drag the label left/right = scrub (mouse alternative to wheel),
        Up/Down keys (+Shift x10), mousewheel listener kept.
-- [ ] T8.2 CC dust size: no code edit needed any more -> "CC dust size %" panel control + a "KT Dust Size %" slider on
+- [x] T8.2 CC dust size: no code edit needed any more -> "CC dust size %" panel control + a "KT Dust Size %" slider on
        the CC solid driving Birth/Death Size by expression (adjust live in Effect Controls after building).
-- [ ] T8.3 tests + docs v6.4, DONE.
+- [x] T8.3 tests + docs v6.4, DONE (Session #22).
 
 ## TASK 7 (Session #20, user's exact words)
 "Ager agent kototuku kaj korechilo tar akta screenshot diyesi. Complete koro" (screenshot = Session #19 final summary,
@@ -262,4 +263,5 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 See README.md. Install after-effects/KineticText_invideoStyle.jsx as a ScriptUI panel; Flash + Motion tabs control the new effects.
 - Session #17: resumed at T5.2 (task text missing); wired per-word Random curves, fixed per-char T array bug, test_multicurve.js.
 - Session #20: resumed (TASK 7). Fixed CC Particle World Particle Type 8 -> 4 (Faded Sphere), v6.3. DONE.
-- Session #21: resumed (TASK 8): arrows inside number box, scrub, CC dust size control.
+- Session #21: resumed (TASK 8): arrows inside number box, scrub, CC dust size control. Stopped by usage policy; its autopush pushed numBox() as 88a4844.
+- Session #22: resumed T8.1; kept S#21 numBox(), added T8.2 (CC dust size % + live slider), fixed test helper lbl() for boxed fields, new v6.4 tests, docs. TASK 8 DONE.

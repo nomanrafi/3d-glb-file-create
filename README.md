@@ -38,7 +38,7 @@ Per-line entry side (v4): start a line with `[L]` `[R]` `[T]` `[B]`, e.g. `[T]*e
 - **Thanos dust**: particle size min/max (px) + intensity %. (Uses denser shape-layer grains; no plugin needed.)
 - **Panel-only Undo/Redo**: only undoes panel settings, never removes created layers (no AE Edit>Undo).
 - **Colour swatches** next to every hex field (click = colour picker).
-- **Number spinners**: up/down buttons, Up/Down keys (Shift = x10), mouse wheel where AE supports it.
+- **Number boxes** (v6.4): up/down arrows INSIDE the bordered box; click (Shift = x10), press + drag up/down on the arrows, or press + drag left/right on the label to scrub; Up/Down keys (Shift = x10); mouse wheel where AE sends it.
 - **Tag helper** under the main text box: type a word -> "Add to box" inserts it with marks at the cursor.
 - **Random script box**: paste a whole script -> every word gets a random text type.
 
@@ -48,7 +48,7 @@ Per-line entry side (v4): start a line with `[L]` `[R]` `[T]` `[B]`, e.g. `[T]*e
 - v6.2 Outro: **Particle engine** = Shape grains / CC Particle World (falls back to grains if the effect is missing) / Both.
   CC Particle World values are tuned without AE testing; verify in AE (see PROGRESS.md TODO).
 - v6.2 Text tab: Random box option **Keep my line breaks** (each source line stays one line, blank line = new scene).
-- Not possible in ScriptUI: arrows *inside* a number field, reliable mouse-wheel events (buttons sit next to the field).
+- Mouse wheel: AE does not always send wheel events to panels, so drag-scrub (arrows or label) is the reliable mouse way.
 
 ## Checks (no AE needed)
 ```
@@ -59,3 +59,8 @@ node scripts/test_ui_mock.js   # mock ScriptUI: panel build, undo/redo, reset
 
 ## v6.3 fix
 - CC Particle World dust now uses Particle Type "Faded Sphere" (soft round ash grains). v6.2 picked "Motion Square" by mistake.
+
+## v6.4
+- Number boxes: arrows are drawn inside the same bordered box; drag-to-scrub on the arrows (up/down) or the label (left/right).
+- Outro tab: "CC dust size %" sets the CC Particle World grain size. The CC dust solid also gets a "KT Dust Size %" slider
+  (Effect Controls) that scales Birth/Death Size live, so you can fine-tune after building without touching code.

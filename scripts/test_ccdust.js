@@ -26,6 +26,10 @@ const br = a.sl.fx.kids['Birth Rate']; ok(br && br.keys.length === 4 && br.keys[
 ok(a.sl.fx.kids['Particle'].kids['Birth Color'].v[0] === 1, 'birth colour = letter red');
 ok(Math.abs(a.sl.fx.kids['Producer'].kids['Radius X'].v - 200 / 1920) < 1e-9, 'producer radius from text width');
 ok(a.sl.parent === l, 'parented to text layer');
+const S2 = Object.assign({}, S, { dustCCSize: 250 }), c2 = mk(true); c2.sl.fx.kids = {}; f(c2.comp, l, { text: 'Hi', style: 'red' }, S2, 2, 1.2, 1 / 30, [1, -0.5], { spread: 0.6, cd: 0.5 });
+const bs = c2.sl.fx.kids['Particle'].kids['Birth Size'];
+ok(/KT Dust Size %/.test(bs.expression || '') && /KT Dust Size %/.test(c2.sl.fx.kids['Particle'].kids['Death Size'].expression || ''), 'v6.4: Birth/Death Size driven by KT Dust Size % slider');
+ok(c2.sl.fx.kids['1'] && c2.sl.fx.kids['1'].v === 250, 'v6.4: slider value = CC dust size % (250)');
 const b = mk(false), r2 = f(b.comp, l, { text: 'Hi', style: 'red' }, S, 2, 1.2, 1 / 30, [1, -0.5], { spread: 0.6, cd: 0.5 });
 ok(r2 === null && b.sl.removed.v, 'missing effect -> null + temp solid removed (caller falls back to grains)');
 console.log(fail ? fail + ' FAILED' : 'ALL CC DUST TESTS PASSED'); process.exit(fail ? 1 : 0);

@@ -322,7 +322,14 @@ v6 নতুন ফিচার (Session #10–#15)
    না থাকলে নিজে থেকে grains ব্যবহার করবে) / Both। Particle size, intensity, wind, ash color সবই দুটোতে কাজ করে।
 ৩) Random box এ "Keep my line breaks" টিক দিলে আপনার script এর প্রতিটা লাইন একটা লাইনই থাকবে
    (শুধু word গুলোতে random mark বসবে), ফাঁকা লাইন = নতুন scene।
-৪) ScriptUI এর সীমাবদ্ধতা: number box এর ভিতরে arrow বসানো যায় না (পাশে বসানো আছে), mouse scroll AE সবসময় দেয় না।
+৪) (v6.4 এ ঠিক করা হয়েছে) number box এর ভিতরেই এখন up/down arrow আছে। নিচে v6.4 দেখুন।
 
 === v6.3 fix ===
 - CC Particle World dust e ekhon Particle Type "Faded Sphere" (narom gol chai-er dana). v6.2 te bhul kore "Motion Square" (chokro) chilo, seta thik kora hoyeche.
+
+=== v6.4 ===
+- Number box: ekhon ekta border-er bhitorei number ar up/down arrow. Arrow e click = +1/-1 (Shift = x10).
+  Arrow e chap diye mouse upor/niche tanle number druto barbe/kombe; label (lekha) e chap diye dane/bame tanleo hoy.
+  Keyboard Up/Down (Shift = x10). Mouse scroll AE dile seta-o kaj kore; na dile drag kore korun.
+- Outro tab e "CC dust size %": CC Particle World er chai-er danar size. Animation banano'r por CC Dust layer er
+  Effect Controls e "KT Dust Size %" slider diye size live komano/barano jabe, code edit lagbe na.

@@ -5,7 +5,7 @@ const src = fs.readFileSync(__dirname + '/../after-effects/KineticText_invideoSt
 const store = {}; const cmds = []; let fail = 0;
 function ok(c, m) { if (c) console.log('PASS ' + m); else { fail++; console.log('FAIL ' + m); } }
 const all = [];
-function Ctl(type, a, b, c) {
+function Ctl(type, a, b, c) { this.props = c || {};
   this.type = type; this.children = []; this.preferredSize = {}; this.minimumSize = {}; this.graphics = { font: {}, newPen() {}, newBrush() {}, foregroundColor: null, PenType: {}, BrushType: {} }; this.layout = { layout() {}, resize() {} };
   this.text = (type === 'edittext' || type === 'statictext' || type === 'button' || type === 'checkbox' || type === 'tab') ? (b === undefined ? '' : String(b)) : '';
   this.value = false; this.enabled = true; this.listeners = {};
@@ -31,7 +31,7 @@ ctx.this = ctx; vm.createContext(ctx);
 try { vm.runInContext(src, ctx, { filename: 'k.jsx' }); ok(true, 'panel builds without error'); }
 catch (e) { ok(false, 'panel build threw: ' + e.stack); process.exit(1); }
 const btn = l => all.find(c => c.type === 'button' && c.text.indexOf(l) === 0);
-const lbl = l => { const s = all.find(c => c.type === 'statictext' && c.text === l); return s && s.parent.children[s.parent.children.indexOf(s) + 1]; };
+const lbl = l => { const s = all.find(c => c.type === 'statictext' && c.text === l); let n = s && s.parent.children[s.parent.children.indexOf(s) + 1]; if (n && n.isNumBox) n = n.children.find(c => c.type === 'edittext'); return n; };
 const bUndo = btn('Undo'), bRedo = btn('Redo'), bReset = btn('Reset'), bGo = all.find(c => c.type === 'button' && /CREATE/i.test(c.text));
 ok(bUndo && bRedo && bReset, 'Undo / Redo / Reset buttons exist');
 const tabNames = all.filter(c => c.type === 'tab').map(c => c.text); console.log('tabs:', tabNames.join(', '));
@@ -65,6 +65,16 @@ const fw = lbl('Frames / word'); const up = fw.parent.children.find(c => c.type 
 up.onClick(); ok(fw.text === '7', 'v6: spinner up 6 -> 7');
 fw.listeners.keydown({ keyName: 'Down', shiftKey: true, preventDefault() {} }); ok(fw.text === '-3', 'v6: Shift+Down = -10');
 fw.listeners.mousewheel && fw.listeners.mousewheel({ wheelDelta: 120 }); ok(fw.text === '-2', 'v6: mouse wheel up = +1');
+// v6.4: arrows INSIDE the bordered number box + drag scrub
+ok(fw.parent.isNumBox && fw.props && fw.props.borderless, 'v6.4: field is borderless and sits inside the bordered box');
+ok(fw.parent.children.some(c => c.type === 'group' && c.children.length === 2), 'v6.4: up/down arrows are inside the same box');
+const au = fw.parent.children.find(c => c.type === 'group').children[0]; fw.text = '0';
+au.listeners.mousedown({ screenY: 100 }); ok(fw.text === '1', 'v6.4: press arrow = +1');
+au.listeners.mousemove({ screenY: 80 }); ok(fw.text === '6', 'v6.4: drag up 20px on arrow = +5');
+au.listeners.mouseup({}); au.listeners.mousemove({ screenY: 0 }); ok(fw.text === '6', 'v6.4: no change after mouseup');
+const fwL = all.find(c => c.type === 'statictext' && c.text === 'Frames / word');
+fwL.listeners.mousedown({ screenX: 10 }); fwL.listeners.mousemove({ screenX: 50 }); fwL.listeners.mouseup({}); ok(fw.text === '16', 'v6.4: drag label right 40px = +10');
+const dsc = lbl('CC dust size %'); ok(dsc && dsc.text === '100', 'v6.4: CC dust size % control (default 100)');
 // colour swatch
 ctx.$.colorPicker = () => 0x00FF00; const sw = all.find(c => c.type === 'button' && c.helpTip === 'Click to pick a colour');
 ok(!!sw, 'v6: colour swatch exists'); const hx = sw.parent.children.find(c => c.type === 'edittext'); sw.onClick();

@@ -67,3 +67,12 @@ Result: SUCCESS
 ### Session #21
 - Configured git credentials (token hidden); cloned repo. SUCCESS
 - node --check + 5 test scripts: all PASS (baseline)
+
+### Session #22
+- Configured git credentials (token hidden); cloned repo; started scripts/autopush.sh. SUCCESS
+- 5 test scripts baseline: all PASS
+- python3 /tmp/patch_v64.py (saved as scripts/patch_v64.py) -> own numBox + T8.2; UI mock FAILED (direct spin() callers)
+- ./scripts/checkpoint.sh -> exit 3 REBASE CONFLICT: Session #21 autopush had pushed 88a4844 (its numBox). Rebase aborted.
+- Saved own file to archive/, `git reset --hard origin/main` (only my UNPUSHED commit dropped), re-applied T8.2 edits only.
+- Updated scripts/test_ui_mock.js (lbl() unwraps number box, Ctl stores props, 7 v6.4 checks) + scripts/test_ccdust.js (2 checks)
+- node --check + 5 test scripts: all PASS
