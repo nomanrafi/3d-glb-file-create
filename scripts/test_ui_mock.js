@@ -47,8 +47,28 @@ bUndo.onClick(); ok(shO.text === '70' && shM.selection.index === 1, 'undo after 
 // keyboard Ctrl+Z
 const p = all[0]; const kd = p.listeners.keydown; ok(!!kd, 'keydown handler installed');
 kd({ ctrlKey: true, keyName: 'Z', preventDefault() {} }); ok(shM.selection.index === 0, 'Ctrl+Z undoes dropdown change');
-// empty history forwards to AE undo
-for (let i = 0; i < 10; i++) bUndo.onClick(); ok(cmds.includes(16), 'empty history forwards to AE Undo (16)');
+// v6: panel Undo is PANEL-ONLY -> never calls AE Edit>Undo (16), even with empty history
+for (let i = 0; i < 10; i++) bUndo.onClick(); ok(!cmds.includes(16), 'v6: empty history does NOT forward to AE Undo');
+ok(tabNames.includes('Curve'), 'v6: Curve tab exists');
+const et = all.find(c => c.type === 'edittext' && c.preferredSize && c.preferredSize[1] === 130);
+// tag helper
+const addB = all.filter(c => c.type === 'button' && c.text === 'Add to box'); ok(addB.length === 5, 'v6: 5 tag helper rows');
+const tIn = addB[0].parent.children.find(c => c.type === 'edittext'); et.text = 'Hello'; tIn.text = 'Sample'; addB[0].onClick();
+ok(/\*Sample\*/.test(et.text), 'v6: Add to box inserts *Sample* -> ' + JSON.stringify(et.text));
+// random script box
+const rB = btn('Randomize + replace'); const rIn = rB.parent.parent.children.find(c => c.type === 'edittext');
+rIn.text = 'This is a whole video script. It has two sentences!'; rB.onClick();
+const words = et.text.replace(/[*!_#]/g, ' ').split(/\s+/).filter(Boolean);
+ok(words.length === 10, 'v6: randomize keeps all 10 words -> ' + JSON.stringify(et.text));
+// spinner
+const fw = lbl('Frames / word'); const up = fw.parent.children.find(c => c.type === 'group').children[0];
+up.onClick(); ok(fw.text === '7', 'v6: spinner up 6 -> 7');
+fw.listeners.keydown({ keyName: 'Down', shiftKey: true, preventDefault() {} }); ok(fw.text === '-3', 'v6: Shift+Down = -10');
+fw.listeners.mousewheel && fw.listeners.mousewheel({ wheelDelta: 120 }); ok(fw.text === '-2', 'v6: mouse wheel up = +1');
+// colour swatch
+ctx.$.colorPicker = () => 0x00FF00; const sw = all.find(c => c.type === 'button' && c.helpTip === 'Click to pick a colour');
+ok(!!sw, 'v6: colour swatch exists'); const hx = sw.parent.children.find(c => c.type === 'edittext'); sw.onClick();
+ok(hx.text === '#00FF00', 'v6: colour picker writes hex ' + hx.text);
 // CREATE with no comp should not crash
 if (bGo) { try { bGo.onClick(); ok(true, 'CREATE without comp handled'); } catch (e) { ok(false, 'CREATE threw ' + e); } }
 console.log(fail ? fail + ' FAILED' : 'ALL UI MOCK TESTS PASSED'); process.exit(fail ? 1 : 0);
