@@ -1,16 +1,66 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: DONE (TASK 3 = v5 + v5.1 audit fix, Session #9)
-- Current: TASK 3 complete and audited
-- Last action: Session #9 audited every TASK 3 item against the real code (see "TASK 3 audit" below).
-  Found 1 residual bug: the whole-layer Turbulent Displace / Scatter erosion in addDust() started at t0, so letters
-  that had not snapped yet wobbled ("floating"). Fixed with layerErodeExpr(t0+spread, t0+od, amt) -> 0 until the
-  last letter begins its snap. Tests: 62/62 expressions, UI mock all pass, node --check OK.
-- NEXT ACTION: none — wait for user feedback from real After Effects testing (AE is not available in the sandbox).
+- Overall: IN PROGRESS (TASK 4 = v6, Session #10)
+- Current: TASK 4 plan written (T4.0). Next: T4.1
+- Last action: Session #10 wrote the TASK 4 plan below + saved the user's curve sketch to assets/reference/curve_shapes_user_sketch.png
+- NEXT ACTION: T4.1 (archive v5.1 jsx -> archive/KineticText_invideoStyle_v5.jsx, then curve-shape library builders)
 - Project runs?: AE not available; checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`,
-  `node scripts/test_expressions.js` (62 pass), `node scripts/test_ui_mock.js` (all pass)
-- Last updated: 2026-11-30 21:50 (Asia/Dhaka) by Session #9
+  `node scripts/test_expressions.js`, `node scripts/test_ui_mock.js`
+- Last updated: 2026-12-01 14:00 (Asia/Dhaka) by Session #10
+
+## TASK 4 (Session #10, copied exactly from the user's chat message)
+Script a jei curve/line er feature ta ache ei script a, aita only round curve/line, word text gula round akta curve/line hoye ashe but aitar sathe ami chaitesi je curve er direction/shape ami choose korte parbo, jemon image ta dekho, ami choose korte parbo je text gula kon curve/line hoye asbe, jodi multiple text hoy taholeo curve/line shape ami choose korte parbo, karon onek gula curve shape er option thakbe visual soho, random curve shape er o option thakbe, random select korle jotogula text/word thakbe sobgulate different curve shape/direction apply hobe. Abar 2 ta feature o rakhba, puro word curve/line hoye asbe naki word er proti ta character oi selected curve/line a asbe. Abar character hole protita character oi same curve line a pichone samne giye shake korbe, upor niche bounce na, aitar o option rakhbe karon present jeta ache oita te puro word tai round curve line a samne pichone jay, character gula jay na.
+outro te thanos dust feature ta ash er moto choto choto particale's a convert hoy na, particle's er size koto boro ba choto hobe aitar o akta feature add korba ar intensity barano komanor feature o add korba, ar undo button sudu matro ei script panel er jonno e kaj korbe, karon ami jokhon create animation dei erpor jokhon undo button a click kori tokhon created animation layer tai comp theke undo hoye jay, so ami chai sudu script panel er setting gula jeno undo kora jya. jekoyto color add korar feature ache oi sobgula jeno color box theke color choose kora jay oita add korba, so akta color box add korba karon code paste kora time consumingj. ar manually number type kora o akta time consuming, so proti ta feature er number box er pashe up down er akta icon rakhbe, aita number box er bhitorei hobe, ar mouse diye scroll koreo jeno number increase or decrease korte pari.
+ar akta feature add korba aita text box a hobe aita holo je main text box er niche text type er koyekta option thakbe first option *red* box a ami samne pichone sign mark add kora charai amar text add korbo dhoro "Sample" akta text add korlam, erpor pashe add to box akta button thakbe, aita hobe main text box er niche, to add to box click korar sathe sathe amar text ta uporer main box a *Sample* sign mark jukto hoye add hoye jabe, eirokom baki gular khetreo kora jabe, ete kore amar manually samne pichone sign mark add kora lagtese na, abar main text a jeikhane ami mouse diye jei position a click kore ami option gula theke text add korbo main text box er thik oi position ei text ta add hoye jabe.  abar sobar niche arekta option box add korbe aita holo random: dhoro amar kache puro video er script ache, to ami oi box a amar vdo'r puro script ta add korlam ar randomly text type gula proti ta individual word text er samne pichone sign mark  apply hoye  main text box a add hoye jabe puro script tai.
+(User also attached a sketch of 16 curve shapes with arrow directions: saved as assets/reference/curve_shapes_user_sketch.png)
+
+### TASK 4 meaning (English, detailed)
+1. CURVE SHAPE LIBRARY (Motion tab): today the swing-in only follows ONE round arc (pivot+radius rotation).
+   Add many path shapes like the sketch: arc/hill, S-curve rising, S-curve falling, wave, valley/dip, quarter-circle
+   down-right, quarter-circle up-left, diagonal rise with ease, diagonal fall with ease, hook, etc. Each shape is a
+   normalised bezier/polyline (u = 0..1 -> x,y offsets) mirrored by the chosen entry direction.
+   - Dropdown "Curve shape" with a VISUAL preview (ScriptUI onDraw thumbnail of the selected shape + arrow).
+   - Option "Round arc (classic v5)" keeps the old behaviour (default, so old projects look the same).
+   - "Random (different per word)" -> every text block/word gets a different shape (no repeats until all used).
+   - Per-line override tag so multiple texts can each get a chosen shape, e.g. `[C3]` at the start of a line
+     (tag list shown in the panel next to the preview).
+2. CURVE TARGET option: "Whole word follows the curve" (current) OR "Each character follows the curve"
+   (per-character staggered travel along the same path via Text Animator Position + Expressible selector per char).
+3. CHARACTER SHAKE option: in per-character mode, after arriving, each character shakes back/forth ALONG THE SAME
+   CURVE (tangent direction), smooth decaying sine, NO up/down bounce. Option: shake target = Whole word / Each character.
+4. THANOS DUST real particles: the outro must visibly turn into many tiny ash particles (not just fade).
+   Add "Particle size" (min/max px) and "Intensity" (particle count multiplier + erosion strength) controls.
+   Implement with CC Particle World (if present) emitting from the text layer bounds, fallback = shape-layer grains
+   (denser, smaller), + stronger per-letter erosion.
+5. UNDO BUTTON = PANEL ONLY: the panel Undo/Redo must ONLY undo panel setting changes. It must NEVER call AE
+   Edit>Undo and must NOT remove the created animation layers. Remove {t:"ae"} history entries + the AE forward.
+6. COLOUR PICKERS: every colour field (hex) gets a swatch button that opens $.colorPicker(); the swatch shows the
+   current colour; hex text stays editable.
+7. NUMBER FIELDS: each number box gets small up/down arrow buttons (inside the same compact group, right edge),
+   Up/Down arrow keys (+Shift = x10) and mouse-wheel (ScriptUI "mousewheel" event if the host fires it) to
+   increase/decrease. Step size per field (int vs decimal).
+8. TAG HELPER under the main text box: one row per text type (*red*, !BIG white!, _outline_, #FLY letters#,
+   plain): input + "Add to box" button -> inserts the text WITH its marks at the current cursor position of the
+   main text box (ScriptUI edittext.textselection), or at the end if no cursor is known.
+9. RANDOM SCRIPT BOX (bottom): paste the whole video script, press "Randomize to main box" -> every individual word
+   gets a random text type (marks around each word) and the result is inserted in the main text box.
+
+### TASK 4 plan (micro-tasks)
+- [x] T4.0 Write this plan + save sketch; push
+- [ ] T4.1 Archive v5.1 -> archive/KineticText_invideoStyle_v5.jsx; read motion code (addMotion/pathCore/addArc)
+- [ ] T4.2 Curve shape library: CURVES table (name + 4 bezier points) + curvePathExpr builders (position + rotation
+       along tangent) for whole-word mode; random-unique picker; [Cn] line tag
+- [ ] T4.3 Per-character curve travel (Text animator position + per-char expressible selectors) + per-char
+       along-curve shake option
+- [ ] T4.4 Thanos dust particles: size min/max + intensity; CC Particle World + denser fallback grains
+- [ ] T4.5 Panel undo only for panel settings (no AE undo)
+- [ ] T4.6 Colour swatch + $.colorPicker for every colour field
+- [ ] T4.7 Number spinner (up/down buttons, arrow keys, mousewheel)
+- [ ] T4.8 Tag helper rows + insert at cursor; random-script box
+- [ ] T4.9 Curve preview drawing (onDraw) in Motion tab
+- [ ] T4.10 node --check, tests (expressions + UI mock), bump to v6
+- [ ] T4.11 Bangla docs + README v6; PROGRESS DONE
 
 ## TASK 3 (Session #7, copied exactly from the user's chat message)
 accha ami chacchi je aro koyekta feature add korte ei script a, jemon text ta jei line a start a asbe oi line ei aktu back kore abar oi line ei aktu samne jabe abar oi line ei back kore abar samne jabe, but present a jeta ache oita position er left right a samne pichone giye halka aktu bounce kore ba, ami chai jei line a character gula asbe jei bhabe curve hoye asbe oibhabe curve hoyei samne pichone giye smooth shake korbe kono bounce na, ei akta new feature add korbe. Ar puro script ta abar jeno default a jei settings thake oi default setting a back korar akta option rakhbe reset to default settings. Erpor arekta feature kaj kore na ei script a, jemon kono setting korlam but window er ctrl+z press korle undo hoy na, so aita fix korbe. Ar thanos er ash effect er surute character gula elomela thake, mone hoy edik odike floating kortese, but ami aita chai na, ar thanos er outro ash effect ta valo kore bujha jay na, mone hoy just opacity ta komlo airokom, so aita fix korbe. Ar text er shadow barano komanor akta option rakhbe, shadow color o jeno change kora jay aitao. Ar fx er jei koyta effects ache oigula besi akta bujha jay na, so aro better kore upgrade korba.
