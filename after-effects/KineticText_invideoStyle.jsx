@@ -352,12 +352,14 @@
             freq, dec, rk (0..1 rotate along tangent)}
        Defines: p (eased 0..1), q (curve param incl. shake), c = [x,y] offset, ang (deg, relative to end tangent). */
     function curveCore(o) {
-        return "var P=" + ptsStr(o.P) + ",N=P.length,Lt=" + o.L.toFixed(2) + ";" +
+        return (o.PS ? curveMultiHead(o) :
+            "var P=" + ptsStr(o.P) + ",N=P.length,Lt=" + o.L.toFixed(2) + ";" +
             "var ci=" + (o.pc ? "Math.max(0,textIndex-1)" : "0") + ";" +
             (o.T && o.T.length ? "var T=[" + arrStr(o.T, 4) + "],ts=T[Math.min(T.length-1,ci)];" : "var ts=" + f4(o.t0) + "+ci*" + f4(o.stag || 0) + ";") +
+            "var tsh=ts;") +
             "var d=" + f4(Math.max(0.0001, o.d)) + ";" +
             "var p=" + (o.travel ? "clamp((time-ts)/d,0,1);p=1-Math.pow(1-p,3);" : "1;") +
-            "var tt=time-ts-d,off=0;" +
+            "var tt=time-tsh-d,off=0;" +
             (o.shake ? (o.mode === 1 ?
                 "if(tt>0){off=-" + Number(o.sh).toFixed(2) + "*Math.exp(-" + Number(o.dec).toFixed(3) + "*tt)*Math.sin(2*Math.PI*" + Number(o.freq).toFixed(3) + "*tt);}" :
                 "var Ls=" + f4(Math.max(0.0001, o.len)) + ";if(tt>0&&tt<Ls){var u=tt/Ls,k=0.2;var env=(u<k)?Math.sin(Math.PI/2*u/k):0.5*(1+Math.cos(Math.PI*(u-k)/(1-k)));" +
@@ -370,6 +372,35 @@
             "var c=cv(q);" +
             "function an(q){var h=0.5/(N-1),A=cv(q-h),B=cv(q+h);return Math.atan2(B[1]-A[1],B[0]-A[0])*180/Math.PI;}" +
             "var ang=an(q)-an(1);while(ang>180){ang-=360;}while(ang<-180){ang+=360;}ang*=" + Number(o.rk).toFixed(3) + ";";
+    }
+    /* v6.1 PER-WORD curves inside ONE text layer (Random curve on a multi-word line): every word gets its own
+       sampled curve. o.PS = [{P,L}, ..] one per word, o.W = word index per character (spaces excluded, matches
+       the "characters excluding spaces" selector), o.TW = word start times, o.FW = index of each word's first char.
+       pc 1: every character travels on its word's curve (start T[ci] or TW[wi] + k*stag).
+       pc 0: the word travels as one unit (all its chars share one start time = TW[wi]).
+       o.wsh 1: shake starts after the word's LAST character arrived (word shakes as a unit). */
+    function curveMultiHead(o) {
+        var A = [], B = [], i;
+        for (i = 0; i < o.PS.length; i++) { A.push(ptsStr(o.PS[i].P)); B.push(o.PS[i].L.toFixed(2)); }
+        var h = "var PS=[" + A.join(",") + "],LS=[" + B.join(",") + "],W=[" + o.W.join(",") + "],TW=[" + arrStr(o.TW, 4) + "],FW=[" + o.FW.join(",") + "];" +
+            "var ci=Math.min(W.length-1,Math.max(0,textIndex-1)),wi=W[ci],P=PS[wi],N=P.length,Lt=LS[wi];";
+        if (o.pc && o.T && o.T.length) { h += "var T=[" + arrStr(o.T, 4) + "],ts=T[Math.min(T.length-1,ci)];"; }
+        else if (o.pc) { h += "var ts=TW[wi]+(ci-FW[wi])*" + f4(o.stag || 0) + ";"; }
+        else { h += "var ts=TW[wi];"; }
+        if (o.wsh && o.pc) {
+            h += "var lc=(wi+1<FW.length?FW[wi+1]:W.length)-1;" +
+                (o.T && o.T.length ? "var tsh=T[Math.min(T.length-1,lc)];" : "var tsh=TW[wi]+(lc-FW[wi])*" + f4(o.stag || 0) + ";");
+        } else { h += "var tsh=ts;"; }
+        return h;
+    }
+    /* char -> word maps for curveMultiHead (counts non-space characters, like charCount) */
+    function wordMaps(words) {
+        var W = [], FW = [], i, j, n;
+        for (i = 0; i < words.length; i++) {
+            FW.push(W.length); n = Math.max(1, String(words[i]).replace(/\s/g, "").length);
+            for (j = 0; j < n; j++) { W.push(i); }
+        }
+        return { W: W, FW: FW };
     }
     /* whole-word (layer) expressions */
     function curvePosExpr(o) { return curveCore(o) + "var v=[];for(var j=0;j<value.length;j++){v.push(value[j]);}v[0]+=c[0];v[1]+=c[1];v;"; }
@@ -387,7 +418,8 @@
     /* largest |offset| reachable (incl. shake overshoot) -> animator property value for per-char selectors */
     function curveMax(o) {
         var m = 1, i;
-        for (i = 0; i < o.P.length; i++) { m = Math.max(m, Math.abs(o.P[i][0]), Math.abs(o.P[i][1])); }
+        var G = o.PS || [{ P: o.P }], g;
+        for (g = 0; g < G.length; g++) { for (i = 0; i < G[g].P.length; i++) { m = Math.max(m, Math.abs(G[g].P[i][0]), Math.abs(G[g].P[i][1])); } }
         return m * 1.25 + (o.shake ? (o.mode === 1 ? o.sh : o.dist) * 1.5 : 0) + 2;
     }
     /* Random curve picker: a shuffled "bag" so every word gets a different shape until all were used. */
