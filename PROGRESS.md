@@ -1,15 +1,25 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: DONE (v6.3; code-level tests only, NOT run inside After Effects)
-- Current: TASK 7 (Session #20) done: fixed CC Particle World Particle Type index (8 = Motion Square -> 4 = Faded Sphere).
-- Last action: Session #20 edited after-effects/KineticText_invideoStyle.jsx addCCParticles() (grp "Particle Type" 4),
-  version string -> v6.3, all 5 test scripts PASS, docs updated.
-- NEXT ACTION: wait for user feedback from a real AE run. Still unverified in AE: CC Particle World size/radius unit
-  scaling in addCCParticles() (assumes 1 world unit ~ comp width). If dust looks too big/small, scale Birth Size there.
+- Overall: IN PROGRESS (TASK 8, Session #21)
+- Current: T8.1 number box with arrows INSIDE the box ← IN PROGRESS
+- Last action: Session #21 resumed, baseline tests all PASS.
+- NEXT ACTION: rewrite spin()/row() in after-effects/KineticText_invideoStyle.jsx (~line 1529) as one bordered box
+  (custom onDraw group) holding a borderless edittext + drawn up/down arrows + drag-to-scrub; then T8.2.
 - Checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`, `node scripts/test_expressions.js`,
   `node scripts/smoke_curves.js`, `node scripts/test_ui_mock.js`, `node scripts/test_multicurve.js`, `node scripts/test_ccdust.js`
-- Last updated: 2026-12-01 17:40 (Asia/Dhaka) by Session #20
+- Last updated: 2026-12-01 17:30 (Asia/Dhaka) by Session #21
+
+## TASK 8 (Session #21, user's exact words)
+"Ager agent kototuku kaj korechilo tar akta screenshot diyesi. Baki rakho keno? Complete koro"
+(screenshot = Session #20 summary; its open items: (a) CC dust size only guessed, needs AE check; (b) arrows inside the
+number box + mouse wheel "not possible in ScriptUI"). User wants NOTHING left open.
+- [ ] T8.1 Number box: ONE bordered box (custom-drawn group) = borderless edittext + up/down arrows drawn INSIDE it;
+       click arrows, drag up/down on arrows or drag the label left/right = scrub (mouse alternative to wheel),
+       Up/Down keys (+Shift x10), mousewheel listener kept.
+- [ ] T8.2 CC dust size: no code edit needed any more -> "CC dust size %" panel control + a "KT Dust Size %" slider on
+       the CC solid driving Birth/Death Size by expression (adjust live in Effect Controls after building).
+- [ ] T8.3 tests + docs v6.4, DONE.
 
 ## TASK 7 (Session #20, user's exact words)
 "Ager agent kototuku kaj korechilo tar akta screenshot diyesi. Complete koro" (screenshot = Session #19 final summary,
@@ -252,3 +262,4 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 See README.md. Install after-effects/KineticText_invideoStyle.jsx as a ScriptUI panel; Flash + Motion tabs control the new effects.
 - Session #17: resumed at T5.2 (task text missing); wired per-word Random curves, fixed per-char T array bug, test_multicurve.js.
 - Session #20: resumed (TASK 7). Fixed CC Particle World Particle Type 8 -> 4 (Faded Sphere), v6.3. DONE.
+- Session #21: resumed (TASK 8): arrows inside number box, scrub, CC dust size control.
