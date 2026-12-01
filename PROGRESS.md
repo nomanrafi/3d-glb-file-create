@@ -12,7 +12,16 @@
   `node scripts/smoke_curves.js`, `node scripts/test_ui_mock.js`, `node scripts/test_multicurve.js`
 - Last updated: 2026-12-01 15:20 (Asia/Dhaka) by Session #17
 
-## TASK 5 (Session #16) - exact user text NOT recorded (session #16 was stopped before writing it)
+## TASK 5 (Session #16)
+Session #18 (2026-12-01): user re-pasted the TASK 5 text = IDENTICAL to the TASK 4 text below, plus the question
+"ei sobgula task ki properly complete hoyeche?" (audit request). Session #18 audit (code read + all tests pass, NOT run in AE):
+- DONE: curve library 17 shapes + selected-shape preview, Random per word (v6.1), [Cn]/[CR] tags, Whole word / Each character,
+  per-char along-curve shake (no up/down), dust size min/max + intensity, panel-only undo, colour swatch + $.colorPicker,
+  tag helper rows insert at cursor, random script box.
+- GAPS: spinner arrows sit NEXT to the field (ScriptUI cannot put buttons inside edittext); mousewheel listener exists but AE
+  usually does not fire it; dropdown items have no thumbnails (only selected shape drawn); CC Particle World path not
+  implemented (shape-layer grains only); randomizeScript puts 1 word per line, 2-3 words per scene (original line breaks lost).
+(Older inferred note:)
 Inferred from commit 9292924 + the user's screenshot of session #16 steps ("Inspecting random curve code",
 "Adding per-word multi-curve expression", "Wiring per-word curves into motion builder"):
 when Curve shape = Random (or a [CR] tag) and ONE text layer holds several words, every word must get a
