@@ -2,7 +2,7 @@
 
 ## ⚡ QUICK STATE
 - Overall: IN PROGRESS (TASK 4 = v6, Session #10)
-- Current: TASK 4 plan written (T4.0). Next: T4.1
+- Current: T4.2 curve shape library  ← IN PROGRESS (Session #11)
 - Last action: Session #10 wrote the TASK 4 plan below + saved the user's curve sketch to assets/reference/curve_shapes_user_sketch.png
 - NEXT ACTION: T4.1 (archive v5.1 jsx -> archive/KineticText_invideoStyle_v5.jsx, then curve-shape library builders)
 - Project runs?: AE not available; checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`,
@@ -48,7 +48,7 @@ ar akta feature add korba aita text box a hobe aita holo je main text box er nic
 
 ### TASK 4 plan (micro-tasks)
 - [x] T4.0 Write this plan + save sketch; push
-- [ ] T4.1 Archive v5.1 -> archive/KineticText_invideoStyle_v5.jsx; read motion code (addMotion/pathCore/addArc)
+- [x] T4.1 Archive v5.1 -> archive/KineticText_invideoStyle_v5.jsx; read motion code (addMotion/pathCore/addArc)
 - [ ] T4.2 Curve shape library: CURVES table (name + 4 bezier points) + curvePathExpr builders (position + rotation
        along tangent) for whole-word mode; random-unique picker; [Cn] line tag
 - [ ] T4.3 Per-character curve travel (Text animator position + per-char expressible selectors) + per-char
@@ -184,6 +184,7 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 - User's instruction file saved as AI_AGENT_INSTRUCTIONS.md (token redacted).
 
 ## Session History
+- Session #11: resumed at T4.1 (Session #10 stopped by usage policy after writing the plan). Archived v5.1.
 - Session #9: audit of TASK 3 (all items present); fixed pre-snap wobble from layer-wide erosion (v5.1).
 - Session #8: resumed at UI step (Session #7 stopped by usage policy during mock UI test; UI code was already pushed by auto-checkpoint d0f73ff). Wrote + passed scripts/test_ui_mock.js.
 - Session #7: user gave TASK 3 (v5: path-follow smooth shake, reset defaults, Ctrl+Z undo fix, Thanos ash fix, shadow controls, FX upgrade).
