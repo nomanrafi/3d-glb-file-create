@@ -2,8 +2,8 @@
 
 ## ⚡ QUICK STATE
 - Overall: IN PROGRESS (TASK 4 = v6, Session #10)
-- Current: T4.2 curve shape library  ← IN PROGRESS (Session #11)
-- Last action: Session #10 wrote the TASK 4 plan below + saved the user's curve sketch to assets/reference/curve_shapes_user_sketch.png
+- Current: T4.2 curve shape library  ← IN PROGRESS (Session #12)
+- Last action: Session #12 resumed (Session #11 was stopped by usage policy BEFORE pushing any curve code; its work is lost). User re-sent the same TASK 4 text + sketch in chat (identical to below).
 - NEXT ACTION: T4.1 (archive v5.1 jsx -> archive/KineticText_invideoStyle_v5.jsx, then curve-shape library builders)
 - Project runs?: AE not available; checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`,
   `node scripts/test_expressions.js`, `node scripts/test_ui_mock.js`
@@ -184,6 +184,7 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 - User's instruction file saved as AI_AGENT_INSTRUCTIONS.md (token redacted).
 
 ## Session History
+- Session #12: resumed at T4.2 (S#11 curve code never pushed). Design notes for T4.2-T4.9 in DECISIONS.md (v6 design).
 - Session #11: resumed at T4.1 (Session #10 stopped by usage policy after writing the plan). Archived v5.1.
 - Session #9: audit of TASK 3 (all items present); fixed pre-snap wobble from layer-wide erosion (v5.1).
 - Session #8: resumed at UI step (Session #7 stopped by usage policy during mock UI test; UI code was already pushed by auto-checkpoint d0f73ff). Wrote + passed scripts/test_ui_mock.js.

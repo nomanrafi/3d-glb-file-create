@@ -16,3 +16,20 @@ Why: user said earlier agents failed because they never saw the video; the repo 
 Decision: Turbulent Displace + Scatter (whole-layer effects) stay 0 until t0+spread (last letter starts its snap).
 Why: user wants letters perfectly still before they turn to ash; layer effects cannot be staggered per letter.
 Roughen Edges border still ramps from t0 (edges fray slightly first, like the film); per-letter drift/swirl unchanged.
+
+### v6 design (Session #12, TASK 4)
+- Curve library: each shape = function u->(x,y) in a "comes from LEFT" frame (start x=-1, end (0,0), y down = +).
+  JS samples it (arc-length resampled, 17 pts), mirrors/rotates by entry side (Comes from) and the Curve flip,
+  scales by travel % of comp width, and bakes PIXEL offsets into the expression (Catmull-Rom between points).
+  Shape 0 "Round arc (classic v5)" keeps the old pivot/radius code -> old projects look identical.
+- Along-curve shake for library shapes = moving the curve parameter back/forward (arc length px); past the
+  end the path is extended along the end tangent. Smooth (sine*envelope) or recoil (damped spring) as before.
+- Per-character mode: 3 text animators (Position X, Position Y, Rotation) with Expressible selectors whose
+  amount = offset / M * 100 (M = max offset, property value = M) because selector amounts are limited to +-100 %.
+- Inline marks: the parser now splits a line like "I am *Sample* now" into separate layers (segments), so the
+  tag helper can insert "*Sample*" ANYWHERE at the cursor (ScriptUI has no caret index; uses et.textselection).
+- Random script box: strips mark chars from words, random type per word, 2-3 words per scene (one word per
+  line), new scene at sentence end.
+- Panel Undo/Redo: ONLY panel settings; never calls AE Edit>Undo (user: undo removed the created layers).
+- Number spinners: ScriptUI cannot draw inside an edittext, so tiny up/down buttons sit flush against the right
+  edge of the field; Up/Down arrow keys (+Shift x10) and a "mousewheel" listener (if the host fires it).
