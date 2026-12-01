@@ -3,7 +3,8 @@
 ## ⚡ QUICK STATE
 - Overall: IN PROGRESS (TASK 4 = v6, Session #10)
 - Current: T4.2 curve shape library  ← IN PROGRESS (Session #12)
-- Last action: Session #12 resumed (Session #11 was stopped by usage policy BEFORE pushing any curve code; its work is lost). User re-sent the same TASK 4 text + sketch in chat (identical to below).
+- Last action: T4.2a pushed: CURVES table (17 shapes) + curvePoints/curveCore/curvePosExpr/curveRotExpr/curveScaleExpr/curveSelExpr/curveMax/pickCurve inside @@EXPR block (smoke: node scripts/smoke_curves.js). NOT yet wired into addMotion/UI.
+- Earlier: Session #12 resumed (Session #11 was stopped by usage policy BEFORE pushing any curve code; its work is lost). User re-sent the same TASK 4 text + sketch in chat (identical to below).
 - NEXT ACTION: T4.1 (archive v5.1 jsx -> archive/KineticText_invideoStyle_v5.jsx, then curve-shape library builders)
 - Project runs?: AE not available; checks: `cp after-effects/KineticText_invideoStyle.jsx /tmp/k.js && node --check /tmp/k.js`,
   `node scripts/test_expressions.js`, `node scripts/test_ui_mock.js`

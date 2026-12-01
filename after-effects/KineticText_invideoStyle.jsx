@@ -379,6 +379,103 @@
             return bag.splice(Math.floor(rand() * bag.length) % bag.length, 1)[0];
         };
     }
+    /* ================= v6: CURVE SHAPE LIBRARY ================= */
+    /* Every shape is a path u (0..1) -> [x, y] in a "comes from LEFT" frame: start x = -1, end exactly [0, 0]
+       (= the word's final position), y + = down. Index 0 is the classic v5 round arc (pivot code, not here).
+       Shapes follow the user's sketch (assets/reference/curve_shapes_user_sketch.png). */
+    var CURVES = [
+        { n: "Round arc (classic v5)", f: null },
+        { n: "Hill (arch over)", f: function (u) { return [u - 1, -0.38 * Math.sin(Math.PI * u)]; } },
+        { n: "Valley (dip under)", f: function (u) { return [u - 1, 0.38 * Math.sin(Math.PI * u)]; } },
+        { n: "S-curve rising", f: function (u) { return [u - 1, 0.5 * (1 - u * u * (3 - 2 * u))]; } },
+        { n: "S-curve falling", f: function (u) { return [u - 1, -0.5 * (1 - u * u * (3 - 2 * u))]; } },
+        { n: "Wave (up-down)", f: function (u) { return [u - 1, -0.26 * Math.sin(2 * Math.PI * u)]; } },
+        { n: "Wave (down-up)", f: function (u) { return [u - 1, 0.26 * Math.sin(2 * Math.PI * u)]; } },
+        { n: "Quarter: drop in", f: function (u) { var a = u * Math.PI / 2; return [Math.sin(a) - 1, -0.75 * Math.cos(a)]; } },
+        { n: "Quarter: rise in", f: function (u) { var a = u * Math.PI / 2; return [Math.sin(a) - 1, 0.75 * Math.cos(a)]; } },
+        { n: "Hook from above", f: function (u) { var a = u * Math.PI / 2; return [-Math.cos(a), 0.8 * (Math.sin(a) - 1)]; } },
+        { n: "Hook from below", f: function (u) { var a = u * Math.PI / 2; return [-Math.cos(a), -0.8 * (Math.sin(a) - 1)]; } },
+        { n: "Swoop up (diagonal)", f: function (u) { return [u - 1, 0.65 * (1 - u) * (1 - u)]; } },
+        { n: "Swoop down (diagonal)", f: function (u) { return [u - 1, -0.65 * (1 - u) * (1 - u)]; } },
+        { n: "Steep rise, flat land", f: function (u) { var q = 1 - u; return [u - 1, 0.7 * q * q * q]; } },
+        { n: "Steep fall, flat land", f: function (u) { var q = 1 - u; return [u - 1, -0.7 * q * q * q]; } },
+        { n: "Bump + settle", f: function (u) { return [u - 1, -0.3 * Math.sin(2 * Math.PI * u) * (1 - u)]; } },
+        { n: "Straight line", f: function (u) { return [u - 1, 0]; } }
+    ];
+    function curveNames() { var a = [], i; for (i = 0; i < CURVES.length; i++) { a.push(i + "  " + CURVES[i].n); } return a; }
+    /* Sample shape ci, arc-length resampled to N points, mapped to pixel offsets.
+       D = {ax, dir}: entry side (ax 0 = horizontal, dir -1 = from left/top). flip = +1/-1 mirrors the bulge.
+       len = travel distance px, hgt = bulge scale (1 = as designed). Returns {P:[[x,y]..], L: total length px}. */
+    function curvePoints(ci, D, flip, len, hgt, N) {
+        N = N || 17;
+        var f = CURVES[ci] && CURVES[ci].f ? CURVES[ci].f : CURVES[1].f, M = 200, raw = [], cum = [0], i, j;
+        for (i = 0; i <= M; i++) {
+            var q = f(i / M), main = -q[0] * D.dir * len, side = q[1] * flip * hgt * len;
+            raw.push(D.ax ? [side, main] : [main, side]);
+            if (i) { cum.push(cum[i - 1] + Math.sqrt(Math.pow(raw[i][0] - raw[i - 1][0], 2) + Math.pow(raw[i][1] - raw[i - 1][1], 2))); }
+        }
+        var L = cum[M], P = [];
+        for (i = 0, j = 0; i < N; i++) {
+            var s = L * i / (N - 1);
+            while (j < M - 1 && cum[j + 1] < s) { j++; }
+            var w = (cum[j + 1] - cum[j]) > 0 ? (s - cum[j]) / (cum[j + 1] - cum[j]) : 0;
+            w = Math.max(0, Math.min(1, w));
+            P.push([raw[j][0] + (raw[j + 1][0] - raw[j][0]) * w, raw[j][1] + (raw[j + 1][1] - raw[j][1]) * w]);
+        }
+        P[N - 1] = [0, 0];
+        return { P: P, L: Math.max(1, L) };
+    }
+    function ptsStr(P) { var a = [], i; for (i = 0; i < P.length; i++) { a.push("[" + P[i][0].toFixed(1) + "," + P[i][1].toFixed(1) + "]"); } return "[" + a.join(",") + "]"; }
+    /* Core expression for travel along a sampled curve + shake along the same curve.
+       o = {P, L, t0, d, stag (s per char, used when pc), pc (1 = per character via textIndex), travel (1/0),
+            shake (1/0), mode (0 smooth / 1 recoil), dist (px, smooth amplitude), cyc, len (s), sh (px recoil),
+            freq, dec, rk (0..1 rotate along tangent)}
+       Defines: p (eased 0..1), q (curve param incl. shake), c = [x,y] offset, ang (deg, relative to end tangent). */
+    function curveCore(o) {
+        return "var P=" + ptsStr(o.P) + ",N=P.length,Lt=" + o.L.toFixed(2) + ";" +
+            "var ci=" + (o.pc ? "Math.max(0,textIndex-1)" : "0") + ",ts=" + f4(o.t0) + "+ci*" + f4(o.stag || 0) + ",d=" + f4(Math.max(0.0001, o.d)) + ";" +
+            "var p=" + (o.travel ? "clamp((time-ts)/d,0,1);p=1-Math.pow(1-p,3);" : "1;") +
+            "var tt=time-ts-d,off=0;" +
+            (o.shake ? (o.mode === 1 ?
+                "if(tt>0){off=-" + Number(o.sh).toFixed(2) + "*Math.exp(-" + Number(o.dec).toFixed(3) + "*tt)*Math.sin(2*Math.PI*" + Number(o.freq).toFixed(3) + "*tt);}" :
+                "var Ls=" + f4(Math.max(0.0001, o.len)) + ";if(tt>0&&tt<Ls){var u=tt/Ls,k=0.2;var env=(u<k)?Math.sin(Math.PI/2*u/k):0.5*(1+Math.cos(Math.PI*(u-k)/(1-k)));" +
+                "off=-" + Number(o.dist).toFixed(2) + "*Math.sin(2*Math.PI*" + Number(o.cyc).toFixed(3) + "*u)*env;}") : "") +
+            "var q=p+off/Lt;" +
+            "function cv(q){if(q>=1){var e=P[N-1],g=P[N-2],m=(q-1)*(N-1);return [e[0]+(e[0]-g[0])*m,e[1]+(e[1]-g[1])*m];}" +
+            "q=Math.max(0,q);var f=q*(N-1),i=Math.min(N-2,Math.floor(f)),u=f-i;" +
+            "var a=P[Math.max(0,i-1)],b=P[i],c=P[i+1],e=P[Math.min(N-1,i+2)],r=[];" +
+            "for(var j=0;j<2;j++){r.push(0.5*((2*b[j])+(-a[j]+c[j])*u+(2*a[j]-5*b[j]+4*c[j]-e[j])*u*u+(-a[j]+3*b[j]-3*c[j]+e[j])*u*u*u));}return r;}" +
+            "var c=cv(q);" +
+            "function an(q){var h=0.5/(N-1),A=cv(q-h),B=cv(q+h);return Math.atan2(B[1]-A[1],B[0]-A[0])*180/Math.PI;}" +
+            "var ang=an(q)-an(1);while(ang>180){ang-=360;}while(ang<-180){ang+=360;}ang*=" + Number(o.rk).toFixed(3) + ";";
+    }
+    /* whole-word (layer) expressions */
+    function curvePosExpr(o) { return curveCore(o) + "var v=[];for(var j=0;j<value.length;j++){v.push(value[j]);}v[0]+=c[0];v[1]+=c[1];v;"; }
+    function curveRotExpr(o) { return curveCore(o) + "value+ang;"; }
+    function curveScaleExpr(o, s0) {
+        return curveCore(o) + "var kk=linear(p,0,1," + (s0 / 100).toFixed(3) + ",1);" +
+            "var v=[];for(var j=0;j<value.length;j++){v.push(j<2?value[j]*kk:value[j]);}v;";
+    }
+    /* per-character selector amount: component k (0 = x, 1 = y, 2 = rotation) scaled to +-100 % of M */
+    function curveSelExpr(o, k, M) {
+        var v = k === 2 ? "ang" : "c[" + k + "]";
+        return curveCore(o) + "clamp(" + v + "/" + Number(M).toFixed(2) + "*100,-100,100);";
+    }
+    /* largest |offset| reachable (incl. shake overshoot) -> animator property value for per-char selectors */
+    function curveMax(o) {
+        var m = 1, i;
+        for (i = 0; i < o.P.length; i++) { m = Math.max(m, Math.abs(o.P[i][0]), Math.abs(o.P[i][1])); }
+        return m * 1.25 + (o.shake ? (o.mode === 1 ? o.sh : o.dist) * 1.5 : 0) + 2;
+    }
+    /* Random curve picker: a shuffled "bag" so every word gets a different shape until all were used. */
+    function pickCurve(bag, last) {
+        if (!bag.length) {
+            for (var i = 0; i < CURVES.length; i++) { bag.push(i); }
+            for (var j = bag.length - 1; j > 0; j--) { var r = Math.floor(Math.random() * (j + 1)), t = bag[j]; bag[j] = bag[r]; bag[r] = t; }
+            if (bag.length > 1 && bag[bag.length - 1] === last) { var z = bag[0]; bag[0] = bag[bag.length - 1]; bag[bag.length - 1] = z; }
+        }
+        return bag.pop();
+    }
     // @@EXPR-END
 
     /* ---------------- parse pasted text ---------------- */
