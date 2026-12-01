@@ -353,7 +353,9 @@
        Defines: p (eased 0..1), q (curve param incl. shake), c = [x,y] offset, ang (deg, relative to end tangent). */
     function curveCore(o) {
         return "var P=" + ptsStr(o.P) + ",N=P.length,Lt=" + o.L.toFixed(2) + ";" +
-            "var ci=" + (o.pc ? "Math.max(0,textIndex-1)" : "0") + ",ts=" + f4(o.t0) + "+ci*" + f4(o.stag || 0) + ",d=" + f4(Math.max(0.0001, o.d)) + ";" +
+            "var ci=" + (o.pc ? "Math.max(0,textIndex-1)" : "0") + ";" +
+            (o.T && o.T.length ? "var T=[" + arrStr(o.T, 4) + "],ts=T[Math.min(T.length-1,ci)];" : "var ts=" + f4(o.t0) + "+ci*" + f4(o.stag || 0) + ";") +
+            "var d=" + f4(Math.max(0.0001, o.d)) + ";" +
             "var p=" + (o.travel ? "clamp((time-ts)/d,0,1);p=1-Math.pow(1-p,3);" : "1;") +
             "var tt=time-ts-d,off=0;" +
             (o.shake ? (o.mode === 1 ?
@@ -378,6 +380,7 @@
     }
     /* per-character selector amount: component k (0 = x, 1 = y, 2 = rotation) scaled to +-100 % of M */
     function curveSelExpr(o, k, M) {
+        if (k === 3) { return curveCore(o) + "(1-p)*100;"; }   // per-char start-scale amount (animator value = start scale %)
         var v = k === 2 ? "ang" : "c[" + k + "]";
         return curveCore(o) + "clamp(" + v + "/" + Number(M).toFixed(2) + "*100,-100,100);";
     }
@@ -396,6 +399,19 @@
         }
         return bag.pop();
     }
+    /* classic v5 round arc (pivot R, swing angle A) sampled as curve points, so "Each character" mode can use it.
+       o = {A, dir, R, arc, ax}; uniform in angle = uniform in arc length (circle). */
+    function classicPts(o, N) {
+        N = N || 17;
+        var P = [], i, X = o.ax ? 1 : 0;
+        for (i = 0; i < N; i++) {
+            var r = o.dir * o.A * (1 - i / (N - 1)) * Math.PI / 180, q = [0, 0];
+            q[X] = o.R * Math.sin(r); q[1 - X] = o.arc * o.R * (1 - Math.cos(r));
+            P.push(q);
+        }
+        P[N - 1] = [0, 0];
+        return { P: P, L: Math.max(1, Math.abs(o.R * o.A * Math.PI / 180)) };
+    }
     // @@EXPR-END
 
     /* ---------------- parse pasted text ---------------- */
@@ -405,10 +421,14 @@
             s = trim(raw[i]);
             if (s === "") { if (cur.length) { blocks.push(cur); cur = []; } continue; }
             var D = null;   // v4: per-line entry side tag  [L] [R] [T]/[U] [B]/[D]
-            if ((m = s.match(/^\[(L|R|T|U|B|D)\]\s*/i))) {
+            var C = null;   // v6: per-line curve shape tag [C3] (number from the Curve shape list) or [CR] = random
+            while ((m = s.match(/^\[(L|R|T|U|B|D|CR|C\d+)\]\s*/i))) {
                 var tg = m[1].toUpperCase();
-                D = (tg === "L") ? { ax: 0, dir: -1 } : (tg === "R") ? { ax: 0, dir: 1 } :
-                    (tg === "T" || tg === "U") ? { ax: 1, dir: -1 } : { ax: 1, dir: 1 };
+                if (tg.charAt(0) === "C") { C = (tg === "CR") ? -1 : parseInt(tg.substring(1), 10); }
+                else {
+                    D = (tg === "L") ? { ax: 0, dir: -1 } : (tg === "R") ? { ax: 0, dir: 1 } :
+                        (tg === "T" || tg === "U") ? { ax: 1, dir: -1 } : { ax: 1, dir: 1 };
+                }
                 s = trim(s.substring(m[0].length));
             }
             st = "white";
@@ -418,7 +438,7 @@
             else if ((m = s.match(/^#(.+)#$/))) { st = "fly"; s = m[1]; }
             s = trim(s);
             if (!s) { continue; }
-            cur.push({ text: s, style: st, words: s.split(/\s+/), times: [], tagD: D });
+            cur.push({ text: s, style: st, words: s.split(/\s+/), times: [], tagD: D, tagC: C });
         }
         if (cur.length) { blocks.push(cur); }
         return blocks;
@@ -628,7 +648,53 @@
     }
 
     /* v2: CURVED SWING-IN + FRONT-BACK SETTLE SHAKE (layer transform expressions) */
-    function addMotion(l, line, S, fd) {
+    /* v6: which curve shape this line uses. -1 / "Random" = shuffled bag (different shape per word). */
+    function lineCurve(line, S) {
+        var c = (line.tagC !== null && line.tagC !== undefined) ? line.tagC : S.curveShape;
+        if (c < 0 || c >= CURVES.length) {
+            if (!S.curveBag) { S.curveBag = []; }
+            c = pickCurve(S.curveBag, S.lastCurve); S.lastCurve = c;
+        }
+        return c;
+    }
+    /* v6: travel along a library curve (or the classic arc in per-character mode) + shake along the same curve.
+       Whole word -> layer Position/Rotation/Scale.  Each character -> Text animators (Position X, Y, Rotation,
+       Scale) with Expressible selectors (amount = offset / M * 100, because selector amounts are limited to +-100 %). */
+    function addCurveMotion(l, line, S, fd, ci, o, charTimes) {
+        var comp = l.containingComp, D = line.D || { ax: 0, dir: -1 };
+        var flip = S.curveFlip === 1 ? -1 : (S.curveFlip === 2 ? (Math.random() < 0.5 ? -1 : 1) : 1);
+        var cp = ci === 0 ? classicPts(o) : curvePoints(ci, D, flip, comp.width * S.curveLen / 100, S.curveBend / 100);
+        var pc = S.curveTarget === 1;
+        var c = {
+            P: cp.P, L: cp.L, t0: line.times[0], d: o.d, stag: S.curveStag * fd, pc: pc ? 1 : 0, travel: S.swing ? 1 : 0,
+            shake: S.shake ? 1 : 0, mode: S.shakeMode === 1 ? 1 : 0,
+            dist: line.size * S.curveShake / 100, cyc: S.pathCycles, len: S.pathFrames * fd,
+            sh: line.size * S.shakePush / 100, freq: S.shakeFreq, dec: S.shakeDecay, rk: S.curveRot / 100
+        };
+        if (pc && charTimes && charTimes.length && S.curveStag <= 0) { c.T = charTimes; }
+        var tg = l.property("ADBE Transform Group");
+        if (!pc) {
+            try { tg.property("ADBE Position").expression = curvePosExpr(c); } catch (e) {}
+            try { tg.property("ADBE Rotate Z").expression = curveRotExpr(c); } catch (e1) {}
+            try { tg.property("ADBE Scale").expression = curveScaleExpr(c, o.s0); } catch (e2) {}
+            return;
+        }
+        var wordShake = c.shake && S.shakeTarget === 1;   // characters travel, the WHOLE word shakes afterwards
+        if (wordShake) { c.shake = 0; }
+        var M = curveMax(c), ai;
+        ai = addAnimator(l, "Curve X"); addAnimProp(l, ai, "ADBE Text Position 3D", [M, 0, 0]); addExprSel(l, ai, curveSelExpr(c, 0, M));
+        ai = addAnimator(l, "Curve Y"); addAnimProp(l, ai, "ADBE Text Position 3D", [0, M, 0]); addExprSel(l, ai, curveSelExpr(c, 1, M));
+        if (c.rk) { ai = addAnimator(l, "Curve Rot"); addAnimProp(l, ai, "ADBE Text Rotation", 90); addExprSel(l, ai, curveSelExpr(c, 2, 90)); }
+        if (c.travel && o.s0 !== 100) { ai = addAnimator(l, "Curve Scale"); addAnimProp(l, ai, "ADBE Text Scale 3D", [o.s0, o.s0, 100]); addExprSel(l, ai, curveSelExpr(c, 3, 1)); }
+        if (wordShake) {
+            var n = Math.max(1, charCount(line.text)), last = c.T ? c.T[c.T.length - 1] : c.t0 + (n - 1) * c.stag;
+            var w = { P: c.P, L: c.L, t0: last, d: c.d, stag: 0, pc: 0, travel: 0, shake: 1, mode: c.mode, dist: c.dist,
+                      cyc: c.cyc, len: c.len, sh: c.sh, freq: c.freq, dec: c.dec, rk: c.rk };
+            try { tg.property("ADBE Position").expression = curvePosExpr(w); } catch (e3) {}
+            try { tg.property("ADBE Rotate Z").expression = curveRotExpr(w); } catch (e4) {}
+        }
+    }
+    function addMotion(l, line, S, fd, charTimes) {
         var D = line.D || { ax: 0, dir: -1 }, dir = D.dir;   // v4: side chosen by pickDir() or a [L]/[R]/[T]/[B] tag
         var arc = S.arcDir === 1 ? -1 : (S.arcDir === 2 ? (Math.random() < 0.5 ? -1 : 1) : 1);
         var o = {
@@ -642,6 +708,14 @@
             ax: D.ax,
             amp: S.shake ? S.pathAmp : 0, cyc: S.pathCycles, L: S.pathFrames * fd
         };
+        var ci = lineCurve(line, S);
+        line.curve = ci;
+        if (ci > 0 || S.curveTarget === 1) {   // v6: library shape, or per-character travel (classic arc sampled)
+            if (!o.R) { o.R = l.containingComp.height * 0.55; }
+            if (!o.A) { o.A = 40; }
+            addCurveMotion(l, line, S, fd, ci, o, charTimes);
+            return dir;
+        }
         var tg = l.property("ADBE Transform Group");
         if (S.shakeMode === 0) {   // v5: smooth shake ALONG the arrival curve (no recoil / no depth bounce)
             if (!o.R) { o.R = l.containingComp.height * 0.55; }
@@ -1116,7 +1190,7 @@
             if (S.mblur) { l.motionBlur = true; }
             l.property("ADBE Transform Group").property("ADBE Rotate Z").setValue(emph ? rnd(-7, 7) : rnd(-2, 2));
             var dir = line.D.dir;
-            if ((S.swing || S.shake) && (emph || S.motionSmall)) { dir = addMotion(l, line, S, fd); }
+            if ((S.swing || S.shake) && (emph || S.motionSmall)) { dir = addMotion(l, line, S, fd, charTimes); }
             layers.push(l);
             info.push({ flashed: flashed, isRed: isRed, charTimes: charTimes, dir: dir, ax: line.D.ax, emph: emph,
                         xs: xs, dInfo: dInfo, wind: wv });
