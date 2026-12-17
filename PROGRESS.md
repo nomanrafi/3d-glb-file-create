@@ -2,7 +2,7 @@
 
 ## ⚡ QUICK STATE
 - Overall: TASK 9 IN PROGRESS (Session #24). AE script work (TASK 1-8) is DONE, untouched.
-- Current: T9.2 write improved PRD -> docs/resquemyweb/PRD_ResqueMyWeb_v3.md  ← IN PROGRESS
+- Current: T9.3 render PDF copy  ← IN PROGRESS (T9.2 PRD Markdown DONE, all 14 sections + appendices)
 - Source: draft/Claude-ResqueMYweb-20261217-1731.pdf (53-page Claude chat export). Text dump: `pdftotext -layout draft/*.pdf /tmp/d.txt`.
   Pages ~1-15 = user's requirements chat; ~15-50 = LegalEase demo PRD (structure reference only); ~50-53 = ResqueMyWeb summaries.
   NOTE: the final ResqueMyWeb PRD artifact text is NOT inside the PDF (only its summary) -> rebuilt from the chat.
@@ -16,7 +16,7 @@ Main idea to KEEP: ResqueMyWeb = software/web agency site: Services (software, d
 Demo Projects for sale (Add to Cart, Stripe + SSLCommerz later), custom software orders, renew old software, bug/error fix,
 RAG chatbot. User stack is FIXED ("kichu change kora lagbe na").
 - [x] T9.1 Analysis -> docs/resquemyweb/ANALYSIS.md
-- [ ] T9.2 Improved PRD v3 -> docs/resquemyweb/PRD_ResqueMyWeb_v3.md
+- [x] T9.2 Improved PRD v3 -> docs/resquemyweb/PRD_ResqueMyWeb_v3.md
 - [ ] T9.3 PDF render of PRD (docs/resquemyweb/PRD_ResqueMyWeb_v3.pdf)
 - [ ] T9.4 notes (PROGRESS, DECISIONS)
 

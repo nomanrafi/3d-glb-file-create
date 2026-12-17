@@ -987,3 +987,148 @@ Layer rule: route -> validate (Zod) -> auth/role -> controller -> service (busin
 - pino JSON logs with requestId; Sentry for errors and performance (API, worker, frontend); `/health` and `/ready` for the load balancer.
 - Graceful shutdown (stop accepting, finish in-flight, close Prisma).
 - Neon point-in-time restore + daily logical backup to R2; monthly restore test.
+
+# 9. Environment Variables
+
+`.env.example` (values are placeholders; real values only in the secret manager):
+
+| Variable | Example / note |
+|---|---|
+| NODE_ENV | development / production |
+| PORT | 5000 |
+| APP_URL / FRONTEND_URL | https://api.resquemyweb.com / https://resquemyweb.com |
+| DATABASE_URL | Neon pooled URL (`?pgbouncer=true&connection_limit=5`); local Docker URL in dev |
+| DIRECT_URL | Neon direct URL (migrations) |
+| BETTER_AUTH_SECRET / BETTER_AUTH_URL | 32+ byte secret / API URL |
+| JWT_ACCESS_SECRET / JWT_ACCESS_EXPIRES | `<SECRET>` / 15m |
+| BCRYPT_SALT_ROUNDS | 12 |
+| GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET | optional (P2) |
+| SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD | seed only |
+| RESEND_API_KEY / MAIL_FROM | transactional email |
+| BREVO_API_KEY / BREVO_LIST_ID | newsletter |
+| R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY | Cloudflare R2 |
+| R2_PUBLIC_BUCKET / R2_PRIVATE_BUCKET / R2_PUBLIC_URL | buckets + CDN domain |
+| STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET | test keys until domain is live |
+| SSLCZ_STORE_ID / SSLCZ_STORE_PASSWORD / SSLCZ_IS_LIVE | sandbox until domain is live |
+| AI_PROVIDER / AI_API_KEY / EMBEDDING_MODEL / CHAT_MODEL | RAG provider (behind interface) |
+| TURNSTILE_SECRET | captcha |
+| SENTRY_DSN / SENTRY_ENVIRONMENT | monitoring |
+| CORS_ORIGINS | comma list |
+| LOG_LEVEL | info |
+
+All variables are validated at boot with a Zod schema; the app refuses to start if any required one is missing.
+
+# 10. Dependencies
+
+| Area | Packages |
+|---|---|
+| Core | express, typescript, tsx (dev), zod, dotenv, cors, helmet, compression, cookie-parser |
+| DB | prisma, @prisma/client (5.x, `prismaSchemaFolder` preview feature), pgvector (Postgres extension) |
+| Auth | better-auth, jsonwebtoken, bcryptjs |
+| Payments | stripe, SSLCommerz via REST (`sslcommerz-lts` or fetch) |
+| Files | multer, @aws-sdk/client-s3, @aws-sdk/s3-request-presigner, file-type |
+| Email | resend, @getbrevo/brevo, @react-email/components (templates) |
+| Jobs | node-cron (in worker process, advisory lock) |
+| Security | express-rate-limit (+ shared store), sanitize-html |
+| Docs/PDF | pdfkit (invoices), swagger-ui-express + zod-to-openapi |
+| Observability | @sentry/node, pino, pino-http |
+| Testing | vitest, supertest, @faker-js/faker |
+| Tooling | eslint, prettier, husky + lint-staged |
+| Infra | Docker, docker-compose, Nginx, Cloudflare (DNS, CDN, WAF, R2) |
+
+# 11. Business Logic Rules (implementation)
+
+1. **Money**: integers in minor units; `money.ts` helpers only; never floats. Currency stored on every money row.
+2. **Transactions**: checkout (order + items + coupon use), payment confirmation (payment + order status + license + delivery + invoice), quote acceptance (order + project + milestones) run in one Prisma `$transaction`.
+3. **Idempotency**: webhooks keyed by provider event id; `POST /checkout` accepts `Idempotency-Key` header; jobs use unique log rows.
+4. **Status changes** only through service functions that check the allowed transition table (section 3.6); invalid transition = 409.
+5. **Numbers**: order `RMW-O-2026-000123`, invoice `RMW-INV-2026-000123`, ticket `RMW-T-000123` from a Postgres sequence (no gaps under concurrency).
+6. **Soft delete** for content and users (`deletedAt`); money and audit rows are never deleted.
+7. **Ownership** checked in services: `where: { id, userId }` for customers; staff via assignment.
+8. **Notifications** are created after the transaction commits (outbox table processed by the worker), so emails never go out for rolled-back actions.
+9. **RAG sync**: publish/update/unpublish of indexed content enqueues a reindex job for that source; checksum skips unchanged content.
+10. **Gateway selection**: currency BDT -> SSLCommerz, USD -> Stripe; both implement `PaymentGateway { createSession, verify, refund }`.
+
+# 12. Response Format
+
+Success:
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Demo projects retrieved",
+  "meta": { "page": 1, "limit": 12, "total": 48, "totalPages": 4 },
+  "data": [ ]
+}
+```
+Cursor lists return `"meta": { "limit": 12, "nextCursor": "MjAyNi0xMi0xOHxja...", "hasMore": true }`.
+
+Error:
+```json
+{
+  "success": false,
+  "statusCode": 422,
+  "message": "Validation failed",
+  "errorCode": "VALIDATION_ERROR",
+  "errors": [ { "path": "email", "message": "Invalid email" } ],
+  "requestId": "b1f4..."
+}
+```
+Error codes: VALIDATION_ERROR (422), UNAUTHORIZED (401), FORBIDDEN (403), NOT_FOUND (404), CONFLICT / INVALID_TRANSITION (409), RATE_LIMITED (429), PAYMENT_FAILED (402), INTERNAL (500, stack only outside production).
+
+# 13. Deployment Checklist
+
+- [ ] Domain bought, DNS on Cloudflare, SSL Full (strict), WAF + bot rules on /auth, /leads, /chat.
+- [ ] Neon project (production + preview branches), `vector` extension enabled, pooled + direct URLs set.
+- [ ] `prisma migrate deploy` in CI before new containers start; seed super admin once.
+- [ ] R2 buckets (public + private), CORS for presigned uploads, CDN domain for public bucket.
+- [ ] Resend domain verified (SPF, DKIM, DMARC); Brevo list + double opt-in template.
+- [ ] Stripe live keys + webhook endpoint + secret; SSLCommerz live store + IPN URL; test one real low-value payment each and refund it.
+- [ ] Docker images built in CI (GitHub Actions), tagged by commit; api x2+, worker x1, Nginx in front; health checks wired.
+- [ ] Sentry DSNs (api, worker, frontend), release tags, alerts for error spikes and failed jobs.
+- [ ] Backups: Neon PITR on, daily dump to R2, restore test done.
+- [ ] Legal pages live: Terms, Privacy, Refund Policy, License terms for demo projects.
+- [ ] Lighthouse SEO over 90, sitemap submitted to Google Search Console.
+- [ ] Load test public list endpoints (k6) at 10x expected traffic; p95 under 300 ms.
+
+# 14. Roadmap and Future Considerations
+
+| Phase | Scope |
+|---|---|
+| **Phase 1 (MVP)** | Auth, public content (services, portfolio, team, testimonials, leads), Demo Projects + cart + checkout (Stripe + SSLCommerz sandbox -> live), licenses/downloads, custom requests + quotes + projects + milestones, renewals + reminders, tickets, dashboards, invoices |
+| **Phase 2** | RAG chatbot live, Google login, coupons, blog (SEO), reviews moderation tools, encrypted credential vault, Redis for rate limit/cache, Bangla UI |
+| **Phase 3** | Subscription auto-renew (Stripe subscriptions), affiliate program, client mobile app, live chat with staff, advanced analytics, multi-currency pricing rules |
+
+Future considerations: move jobs to a queue (BullMQ + Redis) when volume grows; read replicas on Neon for reports; split chatbot into its own service if traffic is high.
+
+---
+
+# Appendix A: Changes from v2.0
+
+1. Full PRD stored in the repo (Markdown + PDF) instead of only a chat artifact.
+2. All LegalEase leftovers removed; Cloudinary replaced with Cloudflare R2.
+3. Demo Project delivery defined: License + Delivery (signed, limited downloads, 1-year updates).
+4. Single Payment table for orders, milestones, and renewals with a CHECK constraint.
+5. Clear BetterAuth + JWT + bcryptjs roles (one login system).
+6. Cron safe behind a load balancer (worker process + advisory lock + idempotent logs).
+7. Verified webhooks/IPN only; idempotent WebhookEvent.
+8. One name `DemoProject`; cart quantity fixed to 1; add-ons.
+9. Renewal for external/old software (`builtByUs`, Renew My Site form, audit).
+10. Warranty vs paid bug fixes; ticket -> quote conversion; SLA.
+11. Money as integer minor units with BDT/USD.
+12. RAG scope, guardrails, cost cap, pgvector index.
+13. Resend vs Brevo split; R2 via S3 SDK; memory uploads.
+14. Sort whitelist and indexes; SEO requirements; testimonials, leads, audit log, deployment checklist, roadmap.
+
+# Appendix B: Open questions
+
+| # | Question | Default used in this PRD |
+|---|---|---|
+| Q1 | Brand spelling: "ResqueMyWeb" or "RescueMyWeb"? (domain availability) | ResqueMyWeb |
+| Q2 | Refund policy for digital demo projects? | Refund only before download, or if not fixable in 7 days |
+| Q3 | Stripe in USD and SSLCommerz in BDT, or both currencies on both? | Stripe USD, SSLCommerz BDT |
+| Q4 | Warranty length for custom projects and demos? | 30 days |
+| Q5 | Renewal reminder days? | 30, 15, 7, 1, and due date |
+| Q6 | Which AI provider for the RAG chatbot (embeddings + chat)? | Behind interface; 768-dim embeddings |
+| Q7 | Is the frontend Next.js (separate repo)? | Yes, separate Next.js app |
+| Q8 | VAT/tax on invoices? | 0% default, configurable |
