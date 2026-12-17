@@ -749,3 +749,241 @@ Other models (Service, Portfolio, TeamMember, Testimonial, Faq, FileAsset, Revie
 - pgvector HNSW index on `KnowledgeChunk.embedding`; trigram index (P2) on DemoProject/Service title for search.
 
 ---
+
+# 5. Business Rules
+
+## 5.1 Accounts and access
+- BR-1 Email must be verified (OTP) before checkout, custom request, or ticket. Browsing and chatbot need no account.
+- BR-2 One account per email (case-insensitive, trimmed). Google login links to an existing account with the same verified email.
+- BR-3 Only SUPER_ADMIN can create, promote, or block ADMIN users. Nobody can change their own role or block themselves.
+- BR-4 STAFF see only projects and tickets assigned to them; CUSTOMER sees only own records (ownership checked in the service layer, not only in routes).
+
+## 5.2 Demo Projects and orders
+- BR-5 Prices are snapshotted on OrderItem at checkout; later price changes never change old orders.
+- BR-6 A demo can be bought again by the same user (new license), but cart allows it once per checkout.
+- BR-7 Order becomes PAID only after a verified webhook/IPN with matching amount, currency, and order id. The redirect "success" page never marks anything paid.
+- BR-8 Unpaid PENDING orders expire after 60 minutes (job), coupon usage released.
+- BR-9 ARCHIVED demos are hidden from the store but existing buyers keep downloads and updates.
+- BR-10 Download link: signed R2 URL, 15 min per click, max 5 downloads per Delivery, Delivery valid 7 days; customer can regenerate during the 1-year update period.
+
+## 5.3 Refunds
+- BR-11 Digital demo: refund only if not downloaded yet, or the product does not work as described and the agency cannot fix it within 7 days. `Assumption` (Q2)
+- BR-12 Custom work: paid milestones that were delivered and approved are non-refundable; an unstarted paid milestone is refundable.
+- BR-13 Refund revokes the License and Delivery links. Refund is executed through the original gateway; partial refunds allowed (admin only, reason required, audit logged).
+
+## 5.4 Custom work
+- BR-14 Only one Quote per request can be SENT at a time; a new version supersedes the old one.
+- BR-15 Quote expires at `validUntil`; expired quotes cannot be accepted.
+- BR-16 Sum of milestone amounts must equal the quote total.
+- BR-17 Project is COMPLETED only after the last milestone is paid and the customer approves delivery (or 7 days pass without response after delivery).
+- BR-18 Warranty: 30 days after project completion or demo purchase (bugs only, not new features). `Assumption` (Q4)
+
+## 5.5 Renewals
+- BR-19 Renewal reminders at 30, 15, 7, 1 days before due and on the due date (email + in-app); each reminder sent once (ReminderLog unique).
+- BR-20 Grace period 7 days after due date; then status OVERDUE and admin is alerted (service suspension is a manual admin decision).
+- BR-21 Paying a renewal extends the period from the old period end (not from payment date), so early payment never loses days.
+- BR-22 External (not builtByUs) sites need a paid or free audit before a RenewalPlan can be attached.
+
+## 5.6 Tickets
+- BR-23 Ticket warranty flag is computed from linked order/project completion date + 30 days or an active MAINTENANCE/FULL_CARE renewal.
+- BR-24 Customer reply on a RESOLVED ticket within 7 days reopens it; after 7 days it is CLOSED and a new ticket is needed.
+- BR-25 SLA timer pauses while status is WAITING_CUSTOMER.
+
+## 5.7 Chatbot
+- BR-26 Chatbot never gives a price that is not in published content; when unsure it says so and offers "Talk to a human".
+- BR-27 Chat transcripts are deleted after 90 days unless attached to a Lead.
+
+# 6. API Endpoints
+
+Base URL `/api/v1`. Auth: `Authorization: Bearer <access JWT>` (BetterAuth session cookie for the refresh call). Roles: P = public, C = customer, S = staff, A = admin, SA = super admin. All list endpoints accept `page`/`limit` (offset) **or** `cursor`/`limit` (cursor), plus `sort` (whitelisted fields, `-` prefix = desc) and module filters. `limit` max 100.
+
+## 6.1 Auth (`/auth`)
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| POST | /auth/register | P | Create account, send OTP |
+| POST | /auth/verify-otp | P | Verify email |
+| POST | /auth/resend-otp | P | Resend OTP (rate limited) |
+| POST | /auth/login | P | Session + access JWT |
+| POST | /auth/refresh | Session | New access JWT |
+| POST | /auth/logout | C+ | Revoke session |
+| POST | /auth/forgot-password | P | Email reset link |
+| POST | /auth/reset-password | P | Set new password, revoke sessions |
+| GET | /auth/me | C+ | Current user |
+| PATCH | /auth/me | C+ | Update profile / avatar |
+| POST | /auth/change-password | C+ | Change password |
+
+## 6.2 Public content
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| GET | /services, /services/:slug | P | Services |
+| GET | /portfolio, /portfolio/:slug | P | Portfolio |
+| GET | /team | P | Team members |
+| GET | /testimonials | P | Testimonials |
+| GET | /faqs | P | FAQ |
+| GET | /renewal-plans | P | Renewal plans |
+| GET | /seo/sitemap | P | Slugs + updatedAt for sitemap |
+| POST | /leads | P | Contact / quote request (captcha) |
+| POST | /newsletter/subscribe | P | Brevo double opt-in |
+| POST/PATCH/DELETE | /admin/services, /admin/portfolio, /admin/team, /admin/testimonials, /admin/faqs (+ /:id) | A | Content CRUD |
+
+## 6.3 Demo Projects, Cart, Orders
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| GET | /demo-projects, /demo-projects/:slug | P | Store list (filter category, tech, price range; search) and detail |
+| GET | /demo-projects/:slug/reviews | P | Approved reviews |
+| POST | /demo-projects/:slug/reviews | C (buyer) | Add review |
+| GET | /cart | C | Get cart |
+| POST | /cart/items | C | Add demo (+ add-ons) |
+| DELETE | /cart/items/:id | C | Remove line |
+| POST | /cart/merge | C | Merge guest cart after login |
+| POST | /checkout | C | Create PENDING order + gateway session (`gateway`: STRIPE or SSLCOMMERZ) |
+| GET | /orders, /orders/:id | C | My orders |
+| GET | /licenses | C | My licenses |
+| POST | /licenses/:id/download | C | New signed download URL (counts limit) |
+| POST/PATCH/DELETE | /admin/demo-projects (+ /:id, /:id/file, /:id/addons) | A | Manage store |
+| GET/PATCH | /admin/orders, /admin/orders/:id | A | Manage orders |
+| POST | /admin/orders/:id/refund | A | Refund (full/partial) |
+
+## 6.4 Payments and webhooks
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| POST | /payments/stripe/webhook | Stripe (signature) | Raw body; checkout.session.completed, charge.refunded |
+| POST | /payments/sslcommerz/ipn | SSLCommerz (validated via validation API) | Payment result |
+| GET | /payments/sslcommerz/success, /fail, /cancel | P | Redirect to frontend only (no state change) |
+| POST | /milestones/:id/pay, /renewals/:id/pay | C | Create gateway session |
+| GET | /invoices, /invoices/:id/pdf | C | Invoices |
+| GET | /admin/payments, /admin/invoices | A | Finance lists |
+
+## 6.5 Custom work
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| POST | /custom-requests | C | New request (attachments) |
+| GET | /custom-requests, /custom-requests/:id | C | My requests + quotes |
+| POST | /quotes/:id/accept, /quotes/:id/reject | C | Decide quote |
+| GET | /projects, /projects/:id | C/S | Projects (own / assigned) |
+| POST | /projects/:id/updates | S | Post update + files |
+| POST | /projects/:id/approve | C | Approve final delivery |
+| GET/POST | /projects/:id/messages | C/S | Thread |
+| GET/PATCH | /admin/custom-requests (+ /:id) | A | Review requests |
+| POST | /admin/custom-requests/:id/quotes | A | Send quote version |
+| PATCH | /admin/projects/:id | A | Assign staff, status, dates |
+| POST | /admin/milestones/:id/override | A | Start without payment (reason) |
+
+## 6.6 Renewal
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| POST | /renew-my-site | P/C | Old/external site renewal or rescue request |
+| GET | /sites, /sites/:id | C | My sites + expiry dates |
+| GET | /renewals | C | My renewals |
+| POST/PATCH | /admin/sites (+ /:id) | A | Manage client sites |
+| POST/PATCH | /admin/renewal-plans (+ /:id) | A | Plans |
+| POST | /admin/renewals | A | Create renewal for a site |
+| GET | /admin/renewals?dueWithin=30 | A | Due list |
+
+## 6.7 Tickets
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| POST | /tickets | C | Open ticket (screenshots) |
+| GET | /tickets, /tickets/:id | C/S | Own / assigned |
+| POST | /tickets/:id/replies | C/S | Reply |
+| PATCH | /tickets/:id/status | S/A | Change status |
+| POST | /admin/tickets/:id/assign | A | Assign staff |
+| POST | /admin/tickets/:id/convert-to-quote | A | Paid fix |
+
+## 6.8 Chatbot
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| POST | /chat | P | Ask (sessionId, message); returns answer + sources |
+| POST | /chat/:sessionId/handover | P | Create Lead with transcript |
+| POST | /admin/knowledge | A | Upload knowledge doc |
+| POST | /admin/knowledge/reindex | A | Rebuild index (job) |
+| GET | /admin/chat-sessions | A | Review conversations |
+
+## 6.9 Admin, users, system
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| GET | /admin/dashboard | A | KPIs |
+| GET/PATCH | /admin/users (+ /:id, /:id/status) | A | Customers and staff |
+| POST/PATCH | /admin/admins | SA | Manage admins |
+| GET | /admin/leads | A | Leads (status NEW, CONTACTED, WON, LOST) |
+| GET | /admin/audit-logs | A | Audit log |
+| GET/PATCH | /admin/settings | SA | Tax, currency rates, chatbot cap, SLA |
+| POST | /uploads | C+ | Generic upload (images/docs) -> FileAsset |
+| GET | /notifications, PATCH /notifications/:id/read | C+ | In-app notifications |
+| GET | /health, /ready | P | Liveness / readiness (DB check) |
+
+# 7. Project Structure
+
+```text
+resquemyweb-api/
+├── prisma/
+│   ├── schema/                 # prismaSchemaFolder (multi-file)
+│   │   ├── base.prisma         # generator + datasource (+ pgvector extension)
+│   │   ├── auth.prisma  content.prisma  shop.prisma  custom.prisma
+│   │   ├── renewal.prisma  support.prisma  money.prisma  growth.prisma  rag.prisma  system.prisma
+│   ├── migrations/
+│   └── seed.ts                 # super admin from env, plans, demo content
+├── src/
+│   ├── app.ts                  # express app, middleware order
+│   ├── server.ts               # http server, graceful shutdown
+│   ├── worker.ts               # cron + queue jobs (separate process/container)
+│   ├── config/                 # env (Zod-validated), prisma, logger, sentry
+│   ├── middlewares/            # auth, role, validate, rateLimit, error, notFound, requestId, upload
+│   ├── lib/                    # betterAuth.ts, jwt.ts, r2.ts, resend.ts, brevo.ts, pagination.ts, sort.ts, money.ts, lock.ts
+│   ├── payments/               # gateway.interface.ts, stripe.gateway.ts, sslcommerz.gateway.ts, webhook.service.ts
+│   ├── rag/                    # chunker.ts, embedder.interface.ts, retriever.ts, chat.service.ts
+│   ├── jobs/                   # renewalReminders, expireOrders, slaCheck, reindex, cleanupChats
+│   ├── modules/
+│   │   ├── auth/  users/  services/  portfolio/  team/  testimonials/  faqs/  leads/
+│   │   ├── demo-projects/  cart/  orders/  licenses/  reviews/
+│   │   ├── custom-requests/  quotes/  projects/  milestones/  messages/
+│   │   ├── sites/  renewal-plans/  renewals/  tickets/
+│   │   ├── payments/  invoices/  refunds/  chat/  knowledge/  notifications/  admin/  uploads/
+│   │   └── <module>/  {routes, controller, service, validation (Zod), types}.ts
+│   ├── utils/                  # ApiError, catchAsync, sendResponse, slugify, numberSeq
+│   └── emails/                 # React Email / HTML templates
+├── tests/                      # unit + integration (supertest, test DB)
+├── docker/                     # Dockerfile, nginx.conf
+├── docker-compose.yml          # postgres(pgvector), api, worker, nginx (local)
+├── .env.example
+└── package.json
+```
+
+Layer rule: route -> validate (Zod) -> auth/role -> controller -> service (business rules, ownership, transactions) -> Prisma. Controllers never call Prisma directly.
+
+# 8. Technical Specifications
+
+## 8.1 Scalability (reverse proxy, load balancer, pagination, sorting)
+- Nginx (or Cloudflare in front of Nginx) as reverse proxy: TLS, gzip/brotli, request size limit 25 MB, `X-Request-Id`, upstream to N API containers (round robin / least_conn). `app.set('trust proxy', 1)` for correct IPs.
+- API is stateless: sessions in Postgres (BetterAuth), files in R2, no local disk. Any instance can serve any request.
+- Rate limiting store shared across instances (Postgres table or Redis when added, P2); in-memory only in development.
+- Jobs run in a separate `worker` process; every cron job takes a Postgres advisory lock (`pg_try_advisory_lock`) so only one instance runs it; jobs are idempotent.
+- Pagination: offset (`page`, `limit`, returns `total`) for admin tables; cursor (`cursor` = base64 of `createdAt|id`) for public lists and feeds. Sort whitelist per module, default `-createdAt`.
+- Database: Neon pooled connection string (`?pgbouncer=true`) for the API, direct URL for migrations; indexes per 4.14; `select` only needed fields; no N+1 (include/relations checked in review).
+- Caching: Cloudflare CDN for images and public GET with `Cache-Control: public, max-age=60, stale-while-revalidate=300`; purge on publish.
+
+## 8.2 Security
+- Helmet, strict CORS (frontend origin only), cookies `HttpOnly`, `Secure`, `SameSite=Lax`; CSRF protection on cookie-auth endpoints.
+- Passwords: bcryptjs cost 12 (via BetterAuth hash hook). JWT HS256 secret 32+ bytes, 15 min, contains `sub`, `role`, `sid`; checked against session revocation on sensitive actions.
+- Zod validation on body, params, query; Prisma parameterized queries; HTML sanitized for rich text.
+- Webhooks: Stripe signature with raw body; SSLCommerz IPN re-validated through the validation API; `WebhookEvent` unique id; amount/currency/order checks.
+- Uploads: MIME + magic-byte check, size limits (images 5 MB, docs 20 MB, deliverables 500 MB via presigned direct upload to R2), random keys, private bucket for deliverables.
+- Cloudflare WAF + bot protection on /auth, /leads, /chat; Turnstile captcha on public forms.
+- AuditLog for all admin writes (actor, action, entity, before/after diff, IP).
+- Secrets only in env / secret manager; never logged (pino redact).
+
+## 8.3 RAG
+- Embedding and chat model behind interfaces (`Embedder`, `ChatModel`) so the provider can change without schema change (vector size fixed at 768; changing size = re-index migration).
+- Retrieval: cosine similarity top-k 5, threshold 0.75, metadata filter `published = true`.
+- Prompt: system rules (only context, cite sources, no prices outside context, refuse private data), context chunks, last 6 messages.
+- Cost control: per-IP rate limit, max 500 output tokens, monthly cap in Settings; when reached, chatbot shows contact form.
+
+## 8.4 File uploads
+- Multer memory storage -> validation -> stream to R2 (S3-compatible `@aws-sdk/client-s3`) -> FileAsset row (key, mime, size, owner, visibility).
+- Public images served through Cloudflare CDN; private files only through short signed URLs after ownership check.
+- Large deliverables: admin gets a presigned PUT URL, uploads directly to R2, then confirms.
+
+## 8.5 Observability and reliability
+- pino JSON logs with requestId; Sentry for errors and performance (API, worker, frontend); `/health` and `/ready` for the load balancer.
+- Graceful shutdown (stop accepting, finish in-flight, close Prisma).
+- Neon point-in-time restore + daily logical backup to R2; monthly restore test.
