@@ -25,6 +25,7 @@
 12. Response Format
 13. Deployment Checklist
 14. Roadmap and Future Considerations
+
 - Appendix A: Changes from v2.0
 - Appendix B: Open questions
 
@@ -173,7 +174,7 @@ flowchart TD
   I -- yes --> J[Project created for setup] --> K[Order COMPLETED after setup]
   I -- no --> K
   F -- failed / cancelled --> X["Payment FAILED, Order stays PENDING (retry)"]
-  D -- unpaid 30 min --> Y[Cron: Order CANCELLED]
+  D -- unpaid 60 min --> Y[Cron: Order CANCELLED]
 ```
 
 ## 3.2 Custom software order
@@ -314,7 +315,7 @@ generator client {
 datasource db {
   provider   = "postgresql"
   url        = env("DATABASE_URL")       // pooled (Neon)
-  directUrl  = env("DIRECT_DATABASE_URL") // migrations
+  directUrl  = env("DIRECT_URL")        // migrations
   extensions = [vector]
 }
 
@@ -780,7 +781,7 @@ Other models (Service, Portfolio, TeamMember, Testimonial, Faq, FileAsset, Revie
 
 ## 5.5 Renewals
 - BR-19 Renewal reminders at 30, 15, 7, 1 days before due and on the due date (email + in-app); each reminder sent once (ReminderLog unique).
-- BR-20 Grace period 7 days after due date; then status OVERDUE and admin is alerted (service suspension is a manual admin decision).
+- BR-20 Grace period 7 days after due date; then status EXPIRED and admin is alerted (service suspension is a manual admin decision).
 - BR-21 Paying a renewal extends the period from the old period end (not from payment date), so early payment never loses days.
 - BR-22 External (not builtByUs) sites need a paid or free audit before a RenewalPlan can be attached.
 
@@ -918,9 +919,10 @@ Base URL `/api/v1`. Auth: `Authorization: Bearer <access JWT>` (BetterAuth sessi
 resquemyweb-api/
 ├── prisma/
 │   ├── schema/                 # prismaSchemaFolder (multi-file)
-│   │   ├── base.prisma         # generator + datasource (+ pgvector extension)
-│   │   ├── auth.prisma  content.prisma  shop.prisma  custom.prisma
-│   │   ├── renewal.prisma  support.prisma  money.prisma  growth.prisma  rag.prisma  system.prisma
+│   │   ├── schema.prisma       # generator + datasource (+ pgvector extension)
+│   │   ├── enums.prisma  user.prisma  content.prisma  demoProject.prisma  cart.prisma
+│   │   ├── order.prisma  payment.prisma  customRequest.prisma  project.prisma  renewal.prisma
+│   │   ├── ticket.prisma  lead.prisma  rag.prisma  system.prisma   # same list as 4.12
 │   ├── migrations/
 │   └── seed.ts                 # super admin from env, plans, demo content
 ├── src/
@@ -1042,7 +1044,7 @@ All variables are validated at boot with a Zod schema; the app refuses to start 
 2. **Transactions**: checkout (order + items + coupon use), payment confirmation (payment + order status + license + delivery + invoice), quote acceptance (order + project + milestones) run in one Prisma `$transaction`.
 3. **Idempotency**: webhooks keyed by provider event id; `POST /checkout` accepts `Idempotency-Key` header; jobs use unique log rows.
 4. **Status changes** only through service functions that check the allowed transition table (section 3.6); invalid transition = 409.
-5. **Numbers**: order `RMW-O-2026-000123`, invoice `RMW-INV-2026-000123`, ticket `RMW-T-000123` from a Postgres sequence (no gaps under concurrency).
+5. **Numbers**: order `RMW-ORD-2026-000123`, invoice `RMW-INV-2026-000123`, ticket `RMW-T-000123` from a Postgres sequence (no gaps under concurrency).
 6. **Soft delete** for content and users (`deletedAt`); money and audit rows are never deleted.
 7. **Ownership** checked in services: `where: { id, userId }` for customers; staff via assignment.
 8. **Notifications** are created after the transaction commits (outbox table processed by the worker), so emails never go out for rolled-back actions.

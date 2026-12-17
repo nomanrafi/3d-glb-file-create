@@ -63,3 +63,4 @@ Revisit if: AE does not deliver mouse events to drawn groups (then fall back to 
 
 ## TASK 9 PDF render (Session #25)
 - PRD PDF built from the Markdown with python-markdown (tables, fenced_code) + headless Chromium print-to-PDF, A4, Noto Sans. Markdown stays the source of truth; PDF is a generated copy (scripts/render_prd_pdf.py).
+- PRD v3 consistency fixes (Session #25): unpaid order expiry 60 min everywhere, Renewal EXPIRED (no OVERDUE status), order number RMW-ORD-..., env DIRECT_URL, section 7 Prisma file list = 4.12 list.
