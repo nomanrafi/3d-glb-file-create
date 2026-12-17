@@ -1,13 +1,13 @@
 # PROGRESS
 
 ## ⚡ QUICK STATE
-- Overall: TASK 9 IN PROGRESS (Session #24). AE script work (TASK 1-8) is DONE, untouched.
-- Current: T9.3 render PDF copy  ← IN PROGRESS (T9.2 PRD Markdown DONE, all 14 sections + appendices)
+- Overall: TASK 9 DONE (Session #25). AE script work (TASK 1-8) is DONE, untouched.
+- Current: none. TASK 9 DONE (PRD md + 29-page PDF docs/resquemyweb/PRD_ResqueMyWeb_v3.pdf).
 - Source: draft/Claude-ResqueMYweb-20261217-1731.pdf (53-page Claude chat export). Text dump: `pdftotext -layout draft/*.pdf /tmp/d.txt`.
   Pages ~1-15 = user's requirements chat; ~15-50 = LegalEase demo PRD (structure reference only); ~50-53 = ResqueMyWeb summaries.
   NOTE: the final ResqueMyWeb PRD artifact text is NOT inside the PDF (only its summary) -> rebuilt from the chat.
-- NEXT ACTION: finish T9.2, then T9.3 (render PDF copy), T9.4 notes.
-- Last updated: 2026-12-18 (Asia/Dhaka) by Session #24
+- NEXT ACTION: wait for user feedback on PRD v3 (open questions in Appendix B). Re-render PDF: `pip3 install markdown && python3 scripts/render_prd_pdf.py && chromium --headless --no-sandbox --no-pdf-header-footer --print-to-pdf=docs/resquemyweb/PRD_ResqueMyWeb_v3.pdf file:///tmp/prd.html`
+- Last updated: 2026-12-18 (Asia/Dhaka) by Session #25
 
 ## TASK 9 (Session #23 started, stopped by usage policy before pushing; Session #24 redid it). User's exact words:
 "draft folder pdf upload kora ace.. Oita balo kore Analysis koro and jodi aro improve kora seita dekho.. Task Shuru koro..
@@ -17,8 +17,8 @@ Demo Projects for sale (Add to Cart, Stripe + SSLCommerz later), custom software
 RAG chatbot. User stack is FIXED ("kichu change kora lagbe na").
 - [x] T9.1 Analysis -> docs/resquemyweb/ANALYSIS.md
 - [x] T9.2 Improved PRD v3 -> docs/resquemyweb/PRD_ResqueMyWeb_v3.md
-- [ ] T9.3 PDF render of PRD (docs/resquemyweb/PRD_ResqueMyWeb_v3.pdf)
-- [ ] T9.4 notes (PROGRESS, DECISIONS)
+- [x] T9.3 PDF render of PRD (docs/resquemyweb/PRD_ResqueMyWeb_v3.pdf)
+- [x] T9.4 notes (PROGRESS, DECISIONS)
 
 ## TASK 8 (Session #21, user's exact words; Session #22 got the SAME message again + Session #21 screenshot "Stopped by usage policy" while checking test helper)
 "Ager agent kototuku kaj korechilo tar akta screenshot diyesi. Baki rakho keno? Complete koro"
@@ -252,6 +252,7 @@ Node (any recent) only for checks: `node scripts/test_expressions.js`
 - User's instruction file saved as AI_AGENT_INSTRUCTIONS.md (token redacted).
 
 ## Session History
+- Session #25: resumed T9.3 (S#24 stopped by usage policy while rendering PDF); rendered PDF (29 pages A4), notes. TASK 9 DONE.
 - Session #24: TASK 9 (ResqueMyWeb PRD analysis + improved PRD). Session #23 had pushed nothing.
 - Session #19: resumed at T6.1 (Session #18 stopped by usage policy while 'Bumping version and running all tests'; its T6 code fixes were NEVER pushed - redo T6.1-T6.4).
 - Session #15: resumed; found v6 UI patch already applied+pushed (742cf99); all checks pass (syntax, 62 expr tests, curve smoke, UI mock incl. v6); docs v6; TASK 4 DONE.

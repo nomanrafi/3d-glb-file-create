@@ -60,3 +60,6 @@ Why: same design (bordered group + borderless edittext + drawn arrows inside), a
 by the Options/Flash tab fields. CC dust size: a "KT Dust Size %" Slider on the CC solid drives Birth/Death Size by expression,
 so the user can tune the grain size live in AE without editing code (panel default from "CC dust size %").
 Revisit if: AE does not deliver mouse events to drawn groups (then fall back to tiny buttons inside the box).
+
+## TASK 9 PDF render (Session #25)
+- PRD PDF built from the Markdown with python-markdown (tables, fenced_code) + headless Chromium print-to-PDF, A4, Noto Sans. Markdown stays the source of truth; PDF is a generated copy (scripts/render_prd_pdf.py).
